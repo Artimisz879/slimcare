@@ -1,0 +1,37 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // HARD RULE (project owner, 2026-12-03): DeepSeek Flash ONLY. Never deepseek pro,
+  // anywhere — not as default, not per-agent, not as subagent model.
+  "model": "deepseek/deepseek-flash",
+  "small_model": "deepseek/deepseek-flash",
+  "default_agent": "build",
+  "update": "notify",
+
+  "agents": {
+    "build": { "model": "deepseek/deepseek-flash" },
+    "plan": { "model": "deepseek/deepseek-flash" },
+    "title": { "model": "deepseek/deepseek-flash" }
+  },
+
+  "permissions": [
+    { "action": "read", "resource": "*", "effect": "allow" },
+    { "action": "glob", "resource": "*", "effect": "allow" },
+    { "action": "grep", "resource": "*", "effect": "allow" },
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "webfetch", "resource": "*", "effect": "allow" },
+    { "action": "question", "resource": "*", "effect": "allow" },
+    { "action": "subagent", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "*", "effect": "allow" },
+
+    // secrets stay out of agent reach
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "read", "resource": "*secret*", "effect": "deny" },
+    { "action": "read", "resource": "*credential*", "effect": "deny" },
+
+    { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "npm publish *", "effect": "ask" },
+    { "action": "shell", "resource": "ssh *", "effect": "ask" }
+  ]
+}
