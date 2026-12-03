@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { connection } from "next/server";
 import prisma from "@/lib/database";
 import { getSessionTokenCookie } from "./cookies";
 import {
@@ -40,6 +41,11 @@ export interface TenantContext {
 export async function getOptionalAuth(
   now?: Date,
 ): Promise<AuthContext | null> {
+  // Opt the render out of prerendering before session validation reads the
+  // clock (`new Date()`), which Cache Components flags as an unstable value.
+  // Centralizing it here covers every staff route (pages only add their own
+  // `connection()` when they read the clock before ever reaching this guard).
+  await connection();
   const token = await getSessionTokenCookie();
   if (!token) {
     return null;
