@@ -20,6 +20,7 @@ export interface AuditLogInput {
   clinicId?: string | null;
   actorUserId?: string | null;
   actorPlatformUserId?: string | null;
+  actorPatientAccountId?: string | null;
   action: string;
   entityType: string;
   entityId?: string | null;
@@ -48,6 +49,7 @@ export async function writeAuditLog(input: AuditLogInput): Promise<void> {
       clinicId: input.clinicId ?? null,
       actorUserId: input.actorUserId ?? null,
       actorPlatformUserId: input.actorPlatformUserId ?? null,
+      actorPatientAccountId: input.actorPatientAccountId ?? null,
       action: input.action,
       entityType: input.entityType,
       entityId: input.entityId ?? null,

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useActionState } from "react";
 import { FormFieldType } from "@/generated/prisma/enums";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { PatientAccountForm } from "@/components/portal/patient-account-form";
 import { initialPublicSubmissionState } from "@/modules/intake/form-state";
 import {
   toSubmissionPayload,
@@ -568,6 +569,10 @@ export function PublicRegistrationForm({
                   The clinic will review this submission before adding it to a
                   patient record. You do not need to submit the form again.
                 </div>
+              ) : null}
+
+              {state.submissionId ? (
+                <PatientAccountForm submissionId={state.submissionId} />
               ) : null}
 
               <p className="mt-6 text-sm leading-6 text-slate-600">

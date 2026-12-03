@@ -120,8 +120,11 @@ export function LoginForm() {
       </form>
 
       <p className="mt-6 border-t border-slate-100 pt-5 text-xs leading-5 text-slate-500">
-        Patients do not sign in here. Use your clinic&apos;s registration link
-        or QR code to complete an intake form.
+        Patients do not sign in here.{" "}
+        <Link href="/portal/login" className="font-semibold text-brand-700">
+          Open the patient portal
+        </Link>{" "}
+        to update your daily weight.
       </p>
     </div>
   );

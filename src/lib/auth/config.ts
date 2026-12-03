@@ -12,6 +12,16 @@ const MAX_SESSION_TTL_HOURS = 24 * 30;
 
 export const SESSION_COOKIE_NAME = "slimcare_session";
 
+/**
+ * Patient portal sessions use a completely separate cookie and table. A patient
+ * token is never accepted by the staff session loader, so the portal cannot
+ * escalate into `/c/**` even if both cookies are present in the browser.
+ */
+export const PATIENT_SESSION_COOKIE_NAME = "slimcare_patient_session";
+
+const DEFAULT_PATIENT_SESSION_TTL_HOURS = 24 * 14;
+const MAX_PATIENT_SESSION_TTL_HOURS = 24 * 90;
+
 export function parseSessionTtlHours(value: string | undefined | null): number {
   if (value === undefined || value === null || value.trim() === "") {
     return DEFAULT_SESSION_TTL_HOURS;
@@ -27,6 +37,26 @@ export function parseSessionTtlHours(value: string | undefined | null): number {
 
 export function getSessionTtlHours(): number {
   return parseSessionTtlHours(process.env.SESSION_TTL_HOURS);
+}
+
+export function parsePatientSessionTtlHours(
+  value: string | undefined | null,
+): number {
+  if (value === undefined || value === null || value.trim() === "") {
+    return DEFAULT_PATIENT_SESSION_TTL_HOURS;
+  }
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed)) {
+    return DEFAULT_PATIENT_SESSION_TTL_HOURS;
+  }
+  return Math.min(
+    MAX_PATIENT_SESSION_TTL_HOURS,
+    Math.max(1, parsed),
+  );
+}
+
+export function getPatientSessionTtlHours(): number {
+  return parsePatientSessionTtlHours(process.env.PATIENT_SESSION_TTL_HOURS);
 }
 
 export function getSessionTtlMs(): number {

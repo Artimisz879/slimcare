@@ -1,0 +1,95 @@
+"use client";
+
+import { useActionState } from "react";
+import { patientLoginAction } from "@/modules/portal/actions";
+import { initialPortalFormState } from "@/modules/portal/form-state";
+
+export function PatientLoginForm() {
+  const [state, formAction, pending] = useActionState(
+    patientLoginAction,
+    initialPortalFormState,
+  );
+  const phoneError = state.fieldErrors?.phone;
+  const passwordError = state.fieldErrors?.password;
+
+  return (
+    <section className="card p-6 sm:p-7">
+      <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+        Sign in to your health portal
+      </h1>
+      <p className="mt-2 text-sm leading-6 text-slate-600">
+        Use the phone number from your clinic registration and the password you
+        created.
+      </p>
+
+      {state.status === "error" && state.message ? (
+        <div
+          role="alert"
+          className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+        >
+          {state.message}
+        </div>
+      ) : null}
+
+      <form action={formAction} className="mt-6 space-y-4" noValidate>
+        <div>
+          <label htmlFor="portal-phone" className="field-label">
+            Phone number
+          </label>
+          <input
+            id="portal-phone"
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            required
+            maxLength={30}
+            aria-invalid={Boolean(phoneError)}
+            aria-describedby={phoneError ? "portal-phone-error" : undefined}
+            className="field-input"
+            placeholder="012-345 6789"
+          />
+          {phoneError ? (
+            <p id="portal-phone-error" className="field-error">
+              {phoneError}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label htmlFor="portal-password" className="field-label">
+            Password
+          </label>
+          <input
+            id="portal-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            maxLength={128}
+            aria-invalid={Boolean(passwordError)}
+            aria-describedby={
+              passwordError ? "portal-password-error" : undefined
+            }
+            className="field-input"
+            placeholder="Your password"
+          />
+          {passwordError ? (
+            <p id="portal-password-error" className="field-error">
+              {passwordError}
+            </p>
+          ) : null}
+        </div>
+
+        <button type="submit" className="btn-primary" disabled={pending}>
+          {pending ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+
+      <p className="mt-5 rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-3 text-xs leading-5 text-slate-500">
+        No account yet? Create one from the confirmation screen after you submit
+        your clinic registration form.
+      </p>
+    </section>
+  );
+}

@@ -14,6 +14,11 @@ import {
 import type { CreatePatientInput } from "../src/modules/patients/schemas";
 import { createConsultation } from "../src/modules/consultations/service";
 import { recordMeasurement } from "../src/modules/progress/service";
+import {
+  provisionPatientAccount,
+  recordPatientDailyUpdate,
+  type PortalContext,
+} from "../src/modules/portal/service";
 
 /**
  * SYNTHETIC demo data ONLY (REQUIREMENTS §9 — no real patient data, ever).
@@ -43,6 +48,26 @@ function daysAgo(n: number): string {
 
 function tokenFromUrl(url: string): string {
   return url.split("/register/")[1] ?? "";
+}
+
+function portalCtx(input: {
+  accountId: string;
+  patientId: string;
+  patientName: string;
+  patientCode: string;
+  phone: string;
+  clinicId: string;
+  clinicName: string;
+  clinicSlug: string;
+}): PortalContext {
+  return {
+    ...input,
+    clinicTimezone: "Asia/Kuala_Lumpur",
+  };
+}
+
+function daysAgoDate(n: number): Date {
+  return new Date(Date.now() - n * 86_400_000);
 }
 
 const patient = (o: {
@@ -94,9 +119,9 @@ async function main() {
   if (!a.ok) throw new Error(`clinic A: ${a.code} ${a.message}`);
 
   for (const s of [
-    { fullName: "Nurul Hidayah", email: "admin@halo.test", role: "CLINIC_ADMIN" as const },
-    { fullName: "Dr. Kareem Lim", email: "doctor@halo.test", role: "DOCTOR" as const },
-    { fullName: "Sister Mei Ling", email: "nurse@halo.test", role: "NURSE" as const },
+    { fullName: "Nurul Hidayah", email: "admin@halo.test", role: "CLINIC_ADMIN" as const, jobTitle: "Clinic administrator" },
+    { fullName: "Dr. Kareem Lim", email: "doctor@halo.test", role: "DOCTOR" as const, jobTitle: "Doctor" },
+    { fullName: "Sister Mei Ling", email: "nurse@halo.test", role: "NURSE" as const, jobTitle: "Nurse" },
   ]) {
     const owner = await ctxFor("owner@halo.test", "halo-wellness", a.clinic.id);
     const r = await createStaff(owner, { ...s, password: PW });
@@ -123,7 +148,7 @@ async function main() {
   });
   await addMedication(aDoctor, pA1.id, {
     name: "Metformin 500mg", dosage: "1 tablet", frequency: "twice daily",
-    startedAt: daysAgo(200),
+    isCurrent: true, startedAt: daysAgo(200),
   });
   await addAllergy(aDoctor, pA2.id, {
     allergen: "Shellfish", reaction: "Swelling", severity: "SEVERE", isActive: true,
@@ -165,6 +190,66 @@ async function main() {
     followUpAt: daysAgo(-14),
   });
 
+  // ---- Patient portal accounts + daily self-service history ----------------
+  const accA1 = await provisionPatientAccount({
+    clinicId: a.clinic.id,
+    patientId: pA1.id,
+    phone: "0123456701",
+    password: PW,
+  });
+  if (!accA1.ok) throw new Error(`account pA1: ${accA1.message}`);
+  const accA2 = await provisionPatientAccount({
+    clinicId: a.clinic.id,
+    patientId: pA2.id,
+    phone: "0123456702",
+    password: PW,
+  });
+  if (!accA2.ok) throw new Error(`account pA2: ${accA2.message}`);
+
+  const ctxA1 = portalCtx({
+    accountId: accA1.accountId,
+    patientId: pA1.id,
+    patientName: "Ahmad Zaki bin Ismail",
+    patientCode: pA1.patientCode,
+    phone: "0123456701",
+    clinicId: a.clinic.id,
+    clinicName: "Halo Wellness Clinic",
+    clinicSlug: "halo-wellness",
+  });
+  const ctxA2 = portalCtx({
+    accountId: accA2.accountId,
+    patientId: pA2.id,
+    patientName: "Siti Farah binti Yusof",
+    patientCode: pA2.patientCode,
+    phone: "0123456702",
+    clinicId: a.clinic.id,
+    clinicName: "Halo Wellness Clinic",
+    clinicSlug: "halo-wellness",
+  });
+
+  // Ten days of patient-reported weights, trending down, skipping "today"
+  // (today is already covered by the final staff visit above).
+  for (let day = 10; day >= 1; day--) {
+    const index = 10 - day;
+    await recordPatientDailyUpdate(
+      ctxA1,
+      {
+        weight: Math.round((94.2 - index * 0.18) * 100) / 100,
+        waistCm: Math.round((106 - index * 0.2) * 100) / 100,
+        note: index % 3 === 0 ? "Felt good after walking" : undefined,
+      },
+      { now: daysAgoDate(day) },
+    );
+    await recordPatientDailyUpdate(
+      ctxA2,
+      {
+        weight: Math.round((80.6 - index * 0.16) * 100) / 100,
+        note: index % 4 === 0 ? "Craving sweets today" : undefined,
+      },
+      { now: daysAgoDate(day) },
+    );
+  }
+
   // One live QR-submission through the REAL public pipeline
   const rawToken = tokenFromUrl(a.registrationLink.registrationUrl);
   const form = await prisma.intakeForm.findFirst({
@@ -198,6 +283,38 @@ async function main() {
   const subm = await submitRegistration(rawToken, answers);
   if (!subm || !subm.submissionId) throw new Error("qr submit returned no submission");
 
+  const rajeshSubmission = await prisma.formSubmission.findUniqueOrThrow({
+    where: { id: subm.submissionId },
+    select: {
+      patient: { select: { id: true, patientCode: true, fullName: true, phone: true } },
+    },
+  });
+  if (!rajeshSubmission.patient) throw new Error("Rajesh patient was not created");
+  const rajesh = rajeshSubmission.patient;
+  const accRajesh = await provisionPatientAccount({
+    clinicId: a.clinic.id,
+    patientId: rajesh.id,
+    phone: "0123456703",
+    password: PW,
+  });
+  if (!accRajesh.ok) throw new Error(`account Rajesh: ${accRajesh.message}`);
+  const ctxRajesh = portalCtx({
+    accountId: accRajesh.accountId,
+    patientId: rajesh.id,
+    patientName: rajesh.fullName,
+    patientCode: rajesh.patientCode,
+    phone: rajesh.phone ?? "0123456703",
+    clinicId: a.clinic.id,
+    clinicName: "Halo Wellness Clinic",
+    clinicSlug: "halo-wellness",
+  });
+  // Deliberately 4 days stale so he appears in the "quiet 3+ days" list.
+  await recordPatientDailyUpdate(
+    ctxRajesh,
+    { weight: 95.5, waistCm: 104, note: "First portal update" },
+    { now: daysAgoDate(4) },
+  );
+
   // ---- Clinic B (isolated) --------------------------------------------------
   const b = await createClinic(
     {
@@ -214,7 +331,7 @@ async function main() {
   const bOwner = await ctxFor("owner@fitcare.test", "fitcare-clinic", b.clinic.id);
   await createStaff(bOwner, {
     fullName: "Kavitha Menon", email: "admin@fitcare.test",
-    role: "CLINIC_ADMIN", password: PW,
+    role: "CLINIC_ADMIN", password: PW, jobTitle: "Clinic administrator",
   });
   const bAdmin = await ctxFor("admin@fitcare.test", "fitcare-clinic", b.clinic.id);
   await createPatient(bAdmin, patient({
@@ -230,6 +347,9 @@ async function main() {
   console.log(`Login: http://localhost:3000/login`);
   console.log(`Clinic A QR link: ${a.registrationLink.registrationUrl}`);
   console.log(`Clinic B QR link: ${b.registrationLink.registrationUrl}`);
+  console.log(`Patient portal (Clinic A):`);
+  console.log(`  0123456701 (Ahmad) | 0123456702 (Siti) | 0123456703 (Rajesh)   PW: ${PW}`);
+  console.log(`  Login: http://localhost:3000/portal/login`);
 }
 
 main()

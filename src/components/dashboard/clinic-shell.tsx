@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import {
+  Activity,
   BarChart3,
   CalendarDays,
   ClipboardList,
@@ -29,6 +30,11 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Overview", segment: "", icon: <LayoutDashboard className="h-4 w-4" /> },
+  {
+    label: "Daily reports",
+    segment: "daily",
+    icon: <Activity className="h-4 w-4" />,
+  },
   { label: "Patients", segment: "patients", icon: <Users className="h-4 w-4" /> },
   {
     label: "Patient Registration",

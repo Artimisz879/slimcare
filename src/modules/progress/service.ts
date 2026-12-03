@@ -162,7 +162,7 @@ function mapPoint(record: {
   diastolic: number | null;
   notes: string | null;
   source: MeasurementSource;
-  recordedBy: { fullName: string };
+  recordedBy: { fullName: string } | null;
 }): MeasurementPoint {
   const weightKg = decimalToNumber(record.weightKg);
   const heightCm = decimalToNumber(record.heightCm);
@@ -179,7 +179,10 @@ function mapPoint(record: {
     systolic: record.systolic,
     diastolic: record.diastolic,
     note: record.notes,
-    recordedByName: record.recordedBy.fullName,
+    recordedByName:
+      record.source === MeasurementSource.PATIENT_SELF
+        ? "Patient (portal)"
+        : (record.recordedBy?.fullName ?? "Clinic staff"),
     source: record.source,
   };
 }

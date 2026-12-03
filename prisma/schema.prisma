@@ -225,6 +225,14 @@ enum TreatmentPlanStatus {
 enum MeasurementSource {
   PATIENT_REPORTED @map("patient_reported")
   STAFF_MEASURED   @map("staff_measured")
+  /// Phase 10: daily self-service update from the patient portal. One row per
+  /// patient per calendar day; a same-day re-submit updates that row.
+  PATIENT_SELF     @map("patient_self")
+}
+
+enum PatientAccountStatus {
+  ACTIVE    @map("active")
+  SUSPENDED @map("suspended")
 }
 
 enum ObservationType {
@@ -457,6 +465,7 @@ model Clinic {
   clinicSettings        ClinicSetting[]
   registrationTokens    RegistrationToken[]
   patientUpdateTokens   PatientUpdateToken[]
+  patientLoginAccounts  PatientLoginAccount[]
   supportAccessGrants   SupportAccessGrant[]
   auditLogs             AuditLog[]
   accessLogs            AccessLog[]
@@ -793,6 +802,58 @@ model LoginAttempt {
   @@map("login_attempts")
 }
 
+/// Phase 10 patient portal credentials. A patient becomes eligible after their
+/// first SUBMITTED intake registration (never while the submission is a draft).
+/// The phone number (normalised) is the username; one account per patient and
+/// one account per clinic + phone number.
+model PatientLoginAccount {
+  id               String               @id @default(uuid()) @db.Uuid
+  clinicId         String               @map("clinic_id") @db.Uuid
+  patientId        String               @unique @map("patient_id") @db.Uuid
+  phone            String
+  phoneNormalized  String               @map("phone_normalized")
+  email            String?
+  passwordHash     String               @map("password_hash")
+  status           PatientAccountStatus @default(ACTIVE)
+  failedLoginCount Int                  @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?            @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt      DateTime?            @map("last_login_at") @db.Timestamptz(6)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  clinic          Clinic           @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  patient         Patient          @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  sessions        PatientSession[]
+  progressRecords ProgressRecord[] @relation("ProgressRecordedByPatient")
+  auditLogs       AuditLog[]       @relation("AuditPatientActor")
+
+  @@unique([clinicId, phoneNormalized])
+  @@index([clinicId, status])
+  @@index([phoneNormalized])
+  @@map("patient_login_accounts")
+}
+
+/// Server-side sessions for patient portal accounts. Deliberately separate from
+/// `user_sessions` (staff): a patient token can never satisfy a staff guard.
+model PatientSession {
+  id            String    @id @default(uuid()) @db.Uuid
+  accountId     String    @map("account_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash")
+  ipHash        String?   @map("ip_hash")
+  userAgentHash String?   @map("user_agent_hash")
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?   @map("revoked_reason")
+  lastSeenAt    DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account PatientLoginAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, expiresAt])
+  @@index([expiresAt])
+  @@map("patient_sessions")
+}
+
 model SupportAccessGrant {
   id               String    @id @default(uuid()) @db.Uuid
   clinicId         String    @map("clinic_id") @db.Uuid
@@ -876,6 +937,7 @@ model Patient {
   appointments          Appointment[]
   notifications         Notification[]
   updateTokens          PatientUpdateToken[]
+  loginAccount          PatientLoginAccount?
   auditLogs             AuditLog[]
   accessLogs            AccessLog[]
 
@@ -1301,29 +1363,34 @@ model TreatmentPlan {
 }
 
 model ProgressRecord {
-  id           String            @id @default(uuid()) @db.Uuid
-  clinicId     String            @map("clinic_id") @db.Uuid
-  patientId    String            @map("patient_id") @db.Uuid
-  recordedById String            @map("recorded_by_id") @db.Uuid
-  measuredAt   DateTime          @default(now()) @map("measured_at") @db.Timestamptz(6)
-  weightKg     Decimal?          @map("weight_kg") @db.Decimal(6, 2)
-  heightCm     Decimal?          @map("height_cm") @db.Decimal(6, 2)
-  bmi          Decimal?          @db.Decimal(5, 2)
-  waistCm      Decimal?          @map("waist_cm") @db.Decimal(6, 2)
-  systolic     Int?
-  diastolic    Int?
-  heartRate    Int?              @map("heart_rate")
-  notes        String?
-  source       MeasurementSource @default(STAFF_MEASURED)
-  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt    DateTime?         @map("deleted_at") @db.Timestamptz(6)
+  id                         String            @id @default(uuid()) @db.Uuid
+  clinicId                   String            @map("clinic_id") @db.Uuid
+  patientId                  String            @map("patient_id") @db.Uuid
+  /// Staff actor. Null for a patient self-service row.
+  recordedById               String?           @map("recorded_by_id") @db.Uuid
+  /// Patient portal actor. Null for a staff-recorded row.
+  recordedByPatientAccountId String?           @map("recorded_by_patient_account_id") @db.Uuid
+  measuredAt                 DateTime          @default(now()) @map("measured_at") @db.Timestamptz(6)
+  weightKg                   Decimal?          @map("weight_kg") @db.Decimal(6, 2)
+  heightCm                   Decimal?          @map("height_cm") @db.Decimal(6, 2)
+  bmi                        Decimal?          @db.Decimal(5, 2)
+  waistCm                    Decimal?          @map("waist_cm") @db.Decimal(6, 2)
+  systolic                   Int?
+  diastolic                  Int?
+  heartRate                  Int?              @map("heart_rate")
+  notes                      String?
+  source                     MeasurementSource @default(STAFF_MEASURED)
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                  DateTime?         @map("deleted_at") @db.Timestamptz(6)
 
-  clinic     Clinic  @relation(fields: [clinicId], references: [id], onDelete: Restrict)
-  patient    Patient @relation(fields: [patientId, clinicId], references: [id, clinicId], onDelete: Restrict)
-  recordedBy User    @relation("ProgressRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  clinic                   Clinic               @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  patient                  Patient              @relation(fields: [patientId, clinicId], references: [id, clinicId], onDelete: Restrict)
+  recordedBy               User?                @relation("ProgressRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  recordedByPatientAccount PatientLoginAccount? @relation("ProgressRecordedByPatient", fields: [recordedByPatientAccountId], references: [id], onDelete: SetNull)
 
   @@index([clinicId, patientId, measuredAt])
+  @@index([clinicId, patientId, source, measuredAt])
   @@index([clinicId, measuredAt])
   @@index([clinicId, source])
   @@map("progress_records")
@@ -1470,29 +1537,32 @@ model ClinicSetting {
 // ---------------------------------------------------------------------------
 
 model AuditLog {
-  id                  String   @id @default(uuid()) @db.Uuid
-  clinicId            String?  @map("clinic_id") @db.Uuid
-  actorUserId         String?  @map("actor_user_id") @db.Uuid
-  actorPlatformUserId String?  @map("actor_platform_user_id") @db.Uuid
-  action              String
-  entityType          String   @map("entity_type")
-  entityId            String?  @map("entity_id")
-  patientId           String?  @map("patient_id") @db.Uuid
-  summary             String?
-  changes             Json?
-  requestId           String?  @map("request_id")
-  ipHash              String?  @map("ip_hash")
-  userAgentHash       String?  @map("user_agent_hash")
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                    String   @id @default(uuid()) @db.Uuid
+  clinicId              String?  @map("clinic_id") @db.Uuid
+  actorUserId           String?  @map("actor_user_id") @db.Uuid
+  actorPlatformUserId   String?  @map("actor_platform_user_id") @db.Uuid
+  actorPatientAccountId String?  @map("actor_patient_account_id") @db.Uuid
+  action                String
+  entityType            String   @map("entity_type")
+  entityId              String?  @map("entity_id")
+  patientId             String?  @map("patient_id") @db.Uuid
+  summary               String?
+  changes               Json?
+  requestId             String?  @map("request_id")
+  ipHash                String?  @map("ip_hash")
+  userAgentHash         String?  @map("user_agent_hash")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  clinic       Clinic?       @relation(fields: [clinicId], references: [id], onDelete: SetNull)
-  actor        User?         @relation("AuditClinicActor", fields: [actorUserId], references: [id], onDelete: SetNull)
-  platformUser PlatformUser? @relation("AuditPlatformActor", fields: [actorPlatformUserId], references: [id], onDelete: SetNull)
-  patient      Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  clinic         Clinic?              @relation(fields: [clinicId], references: [id], onDelete: SetNull)
+  actor          User?                @relation("AuditClinicActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  platformUser   PlatformUser?        @relation("AuditPlatformActor", fields: [actorPlatformUserId], references: [id], onDelete: SetNull)
+  patientAccount PatientLoginAccount? @relation("AuditPatientActor", fields: [actorPatientAccountId], references: [id], onDelete: SetNull)
+  patient        Patient?             @relation(fields: [patientId], references: [id], onDelete: SetNull)
 
   @@index([clinicId, createdAt])
   @@index([entityType, entityId])
   @@index([actorUserId, createdAt])
+  @@index([actorPatientAccountId, createdAt])
   @@index([patientId, createdAt])
   @@map("audit_logs")
 }
