@@ -363,6 +363,7 @@ model PlatformUser {
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime?          @map("deleted_at") @db.Timestamptz(6)
 
+  sessions             PlatformSession[]    @relation("PlatformSessionUser")
   clinicsCreated       Clinic[]             @relation("ClinicCreatedBy")
   subscriptionsCreated Subscription[]       @relation("SubscriptionCreatedBy")
   platformSettings     PlatformSetting[]    @relation("PlatformSettingUpdatedBy")
@@ -372,6 +373,28 @@ model PlatformUser {
 
   @@index([status])
   @@map("platform_users")
+}
+
+/// Server-side sessions for platform administrators. Platform users are kept in
+/// `platform_users` (not clinic `users`) so a super admin has no clinical
+/// membership; this table mirrors the revocable `user_sessions` design.
+model PlatformSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  platformUserId String    @map("platform_user_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  ipHash         String?   @map("ip_hash")
+  userAgentHash  String?   @map("user_agent_hash")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason  String?   @map("revoked_reason")
+  lastSeenAt     DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  platformUser PlatformUser @relation("PlatformSessionUser", fields: [platformUserId], references: [id], onDelete: Cascade)
+
+  @@index([platformUserId, expiresAt])
+  @@index([expiresAt])
+  @@map("platform_sessions")
 }
 
 model Clinic {
@@ -396,12 +419,14 @@ model Clinic {
   suspendedReason         String?      @map("suspended_reason")
   patientCodePrefix       String       @default("SC") @map("patient_code_prefix")
   nextPatientNumber       Int          @default(1) @map("next_patient_number")
+  defaultIntakeFormId     String?      @map("default_intake_form_id") @db.Uuid
   createdByPlatformUserId String?      @map("created_by_platform_user_id") @db.Uuid
   createdAt               DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt               DateTime?    @map("deleted_at") @db.Timestamptz(6)
 
   createdByPlatformUser PlatformUser? @relation("ClinicCreatedBy", fields: [createdByPlatformUserId], references: [id], onDelete: SetNull)
+  defaultIntakeForm     IntakeForm?   @relation("ClinicDefaultIntakeForm", fields: [defaultIntakeFormId], references: [id], onDelete: SetNull)
 
   branches              ClinicBranch[]
   memberships           ClinicMembership[]
@@ -440,6 +465,7 @@ model Clinic {
 
   @@index([status])
   @@index([createdAt])
+  @@index([defaultIntakeFormId])
   @@map("clinics")
 }
 
@@ -573,6 +599,7 @@ model User {
   emailVerifiedAt    DateTime?  @map("email_verified_at") @db.Timestamptz(6)
   mfaEnabled         Boolean    @default(false) @map("mfa_enabled")
   mfaSecretEncrypted String?    @map("mfa_secret_encrypted")
+  mfaLastUsedStep    Int?       @map("mfa_last_used_step")
   lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(6)
   failedLoginCount   Int        @default(0) @map("failed_login_count")
   lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(6)
@@ -583,8 +610,10 @@ model User {
   memberships                ClinicMembership[]
   invitedMemberships         ClinicMembership[]          @relation("MembershipInvitedBy")
   sessions                   UserSession[]
+  passwordResetTokens        PasswordResetToken[]
   permissionGrants           MembershipPermissionGrant[] @relation("PermissionGrantGrantedBy")
   patientsCreated            Patient[]                   @relation("PatientCreatedBy")
+  patientsArchived           Patient[]                   @relation("PatientArchivedBy")
   patientAssignments         PatientAssignment[]         @relation("PatientAssignmentUser")
   assignmentsCreated         PatientAssignment[]         @relation("PatientAssignmentCreatedBy")
   medicalHistories           MedicalHistory[]            @relation("MedicalHistoryRecordedBy")
@@ -731,6 +760,39 @@ model UserSession {
   @@map("user_sessions")
 }
 
+/// Password reset tokens are stored as SHA-256 hashes only. A token is
+/// single-use (`used_at`) and expires after a short window.
+model PasswordResetToken {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  tokenHash       String    @unique @map("token_hash")
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt          DateTime? @map("used_at") @db.Timestamptz(6)
+  requestedIpHash String?   @map("requested_ip_hash")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+/// DB-backed login throttling. Every attempt is recorded so counters survive
+/// process restarts and work across instances without a shared cache.
+model LoginAttempt {
+  id              String   @id @default(uuid()) @db.Uuid
+  emailNormalized String   @map("email_normalized")
+  ipHash          String?  @map("ip_hash")
+  succeeded       Boolean  @default(false)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([emailNormalized, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
+  @@map("login_attempts")
+}
+
 model SupportAccessGrant {
   id               String    @id @default(uuid()) @db.Uuid
   clinicId         String    @map("clinic_id") @db.Uuid
@@ -783,6 +845,9 @@ model Patient {
   branchId             String?             @map("branch_id") @db.Uuid
   duplicateOfPatientId String?             @map("duplicate_of_patient_id") @db.Uuid
   notes                String?
+  archivedAt           DateTime?           @map("archived_at") @db.Timestamptz(6)
+  archivedById         String?             @map("archived_by_id") @db.Uuid
+  archivedReason       String?             @map("archived_reason")
   createdById          String?             @map("created_by_id") @db.Uuid
   createdAt            DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -791,26 +856,28 @@ model Patient {
   clinic      Clinic        @relation(fields: [clinicId], references: [id], onDelete: Restrict)
   branch      ClinicBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
   createdBy   User?         @relation("PatientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  archivedBy  User?         @relation("PatientArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
   duplicateOf Patient?      @relation("PatientDuplicate", fields: [duplicateOfPatientId], references: [id], onDelete: SetNull)
   duplicates  Patient[]     @relation("PatientDuplicate")
 
-  assignments          PatientAssignment[]
-  medicalHistories     MedicalHistory[]
-  medications          PatientMedication[]
-  allergies            PatientAllergy[]
-  consents             PatientConsent[]
-  documents            PatientDocument[]
-  formSubmissions      FormSubmission[]
-  consultations        Consultation[]
-  clinicalAssessments  ClinicalAssessment[]
-  treatmentPlans       TreatmentPlan[]
-  progressRecords      ProgressRecord[]
-  clinicalObservations ClinicalObservation[]
-  appointments         Appointment[]
-  notifications        Notification[]
-  updateTokens         PatientUpdateToken[]
-  auditLogs            AuditLog[]
-  accessLogs           AccessLog[]
+  assignments           PatientAssignment[]
+  medicalHistories      MedicalHistory[]
+  medications           PatientMedication[]
+  allergies             PatientAllergy[]
+  consents              PatientConsent[]
+  documents             PatientDocument[]
+  formSubmissions       FormSubmission[]
+  duplicateCandidateFor FormSubmission[]      @relation("SubmissionDuplicateCandidate")
+  consultations         Consultation[]
+  clinicalAssessments   ClinicalAssessment[]
+  treatmentPlans        TreatmentPlan[]
+  progressRecords       ProgressRecord[]
+  clinicalObservations  ClinicalObservation[]
+  appointments          Appointment[]
+  notifications         Notification[]
+  updateTokens          PatientUpdateToken[]
+  auditLogs             AuditLog[]
+  accessLogs            AccessLog[]
 
   @@unique([clinicId, patientCode])
   @@unique([clinicId, idNumberNormalized])
@@ -820,6 +887,8 @@ model Patient {
   @@index([clinicId, phoneNormalized])
   @@index([clinicId, normalizedName, dateOfBirth])
   @@index([clinicId, createdAt])
+  @@index([clinicId, deletedAt])
+  @@index([clinicId, archivedAt])
   @@index([branchId])
   @@map("patients")
 }
@@ -993,12 +1062,13 @@ model IntakeForm {
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
-  clinic           Clinic              @relation(fields: [clinicId], references: [id], onDelete: Restrict)
-  createdBy        User                @relation("IntakeFormCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  draftVersion     IntakeFormVersion?  @relation("FormDraftVersion", fields: [draftVersionId], references: [id], onDelete: SetNull)
-  publishedVersion IntakeFormVersion?  @relation("FormPublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
-  versions         IntakeFormVersion[] @relation("FormVersions")
-  submissions      FormSubmission[]
+  clinic            Clinic              @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  createdBy         User                @relation("IntakeFormCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  draftVersion      IntakeFormVersion?  @relation("FormDraftVersion", fields: [draftVersionId], references: [id], onDelete: SetNull)
+  publishedVersion  IntakeFormVersion?  @relation("FormPublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
+  versions          IntakeFormVersion[] @relation("FormVersions")
+  submissions       FormSubmission[]
+  defaultForClinics Clinic[]            @relation("ClinicDefaultIntakeForm")
 
   @@unique([clinicId, name])
   @@unique([id, clinicId])
@@ -1068,37 +1138,42 @@ model IntakeFormField {
 }
 
 model FormSubmission {
-  id                      String               @id @default(uuid()) @db.Uuid
-  clinicId                String               @map("clinic_id") @db.Uuid
-  patientId               String?              @map("patient_id") @db.Uuid
-  formId                  String               @map("form_id") @db.Uuid
-  formVersionId           String               @map("form_version_id") @db.Uuid
-  status                  FormSubmissionStatus @default(DRAFT)
-  source                  SubmissionSource     @default(PATIENT_LINK)
-  registrationTokenId     String?              @map("registration_token_id") @db.Uuid
-  consentSnapshot         Json?                @map("consent_snapshot")
-  submittedAt             DateTime?            @map("submitted_at") @db.Timestamptz(6)
-  reviewedAt              DateTime?            @map("reviewed_at") @db.Timestamptz(6)
-  reviewedById            String?              @map("reviewed_by_id") @db.Uuid
-  supersedesSubmissionId  String?              @map("supersedes_submission_id") @db.Uuid
-  duplicateReviewRequired Boolean              @default(false) @map("duplicate_review_required")
-  createdAt               DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt               DateTime?            @map("deleted_at") @db.Timestamptz(6)
+  id                          String               @id @default(uuid()) @db.Uuid
+  clinicId                    String               @map("clinic_id") @db.Uuid
+  patientId                   String?              @map("patient_id") @db.Uuid
+  formId                      String               @map("form_id") @db.Uuid
+  formVersionId               String               @map("form_version_id") @db.Uuid
+  status                      FormSubmissionStatus @default(DRAFT)
+  source                      SubmissionSource     @default(PATIENT_LINK)
+  registrationTokenId         String?              @map("registration_token_id") @db.Uuid
+  consentSnapshot             Json?                @map("consent_snapshot")
+  submittedAt                 DateTime?            @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt                  DateTime?            @map("reviewed_at") @db.Timestamptz(6)
+  reviewedById                String?              @map("reviewed_by_id") @db.Uuid
+  supersedesSubmissionId      String?              @map("supersedes_submission_id") @db.Uuid
+  duplicateReviewRequired     Boolean              @default(false) @map("duplicate_review_required")
+  duplicateMatchType          String?              @map("duplicate_match_type")
+  duplicateCandidatePatientId String?              @map("duplicate_candidate_patient_id") @db.Uuid
+  createdAt                   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                   DateTime?            @map("deleted_at") @db.Timestamptz(6)
 
-  clinic            Clinic             @relation(fields: [clinicId], references: [id], onDelete: Restrict)
-  patient           Patient?           @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  form              IntakeForm         @relation(fields: [formId, clinicId], references: [id, clinicId], onDelete: Restrict)
-  formVersion       IntakeFormVersion  @relation(fields: [formVersionId, clinicId], references: [id, clinicId], onDelete: Restrict)
-  registrationToken RegistrationToken? @relation(fields: [registrationTokenId], references: [id], onDelete: SetNull)
-  reviewedBy        User?              @relation("SubmissionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
-  supersedes        FormSubmission?    @relation("SubmissionSupersedes", fields: [supersedesSubmissionId], references: [id], onDelete: SetNull)
-  supersededBy      FormSubmission[]   @relation("SubmissionSupersedes")
-  answers           FormAnswer[]
+  clinic             Clinic             @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  patient            Patient?           @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  form               IntakeForm         @relation(fields: [formId, clinicId], references: [id, clinicId], onDelete: Restrict)
+  formVersion        IntakeFormVersion  @relation(fields: [formVersionId, clinicId], references: [id, clinicId], onDelete: Restrict)
+  registrationToken  RegistrationToken? @relation(fields: [registrationTokenId], references: [id], onDelete: SetNull)
+  reviewedBy         User?              @relation("SubmissionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  supersedes         FormSubmission?    @relation("SubmissionSupersedes", fields: [supersedesSubmissionId], references: [id], onDelete: SetNull)
+  supersededBy       FormSubmission[]   @relation("SubmissionSupersedes")
+  duplicateCandidate Patient?           @relation("SubmissionDuplicateCandidate", fields: [duplicateCandidatePatientId], references: [id], onDelete: SetNull)
+  answers            FormAnswer[]
 
   @@unique([id, clinicId])
   @@index([clinicId, status])
   @@index([clinicId, patientId])
+  @@index([clinicId, duplicateReviewRequired])
+  @@index([duplicateCandidatePatientId])
   @@index([formId])
   @@index([formVersionId])
   @@map("form_submissions")

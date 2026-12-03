@@ -20,6 +20,9 @@
   - NOTE: 7 zombie `postgres.exe` procs from the aborted installer cannot be killed without admin; harmless (not listening). A reboot clears them.
 - [ ] PHASE 1 — Technical foundation (Prisma schema, auth, design system, docs/)
   - [x] docs/ARCHITECTURE.md (294 lines) + docs/ROADMAP.md (187 lines) via OpenCode deepseek-flash
+  - [x] PHASE 1A database foundation (2026-12-03): Prisma 7.10.1 (`prisma7.config.ts`, adapter-pg, client → `src/generated/prisma`), init migration applied, 43 tables live, `tsc --noEmit` clean. Verified by parent (migrate status + pg query + tsc).
+  - [ ] PHASE 1B auth foundation; remaining 1A notes: seed roles/permissions, form immutability triggers, token utils (deferred to Phase 1B/3)
+  - npm audit: 3 high in `effect` (Prisma CLI dep); `audit fix --force` would break Prisma 7 → leave, revisit before production.
   - [x] PHASE 1A — Database foundation (done 2026-12-03)
     - [x] Installed `prisma`/`@prisma/client` 7.10.1, `@prisma/adapter-pg`, `zod`, `bcryptjs`, plus dev `vitest`, `tsx`
     - [x] `prisma/schema.prisma`: 43 tables covering all §8 entities + `registration_tokens`, `patient_update_tokens`, `jobs`, `membership_permission_grants`, `support_access_grants`
@@ -30,9 +33,10 @@
     - [x] Scripts: `db:migrate`, `db:studio`, `db:push`, `db:generate`, `db:migrate:deploy`, `test`, `test:watch`
     - [x] Verified: `prisma migrate status`, `tsc --noEmit`, live client query (43 tables, 0 clinics)
     - [ ] Seed/fixture data and schema-level immutability triggers (later Phase 1/3 work)
-- [ ] PHASE 2 — Core clinic system
-- [ ] PHASE 3 — Patient intake (highest priority)
-- [ ] PHASE 4 — Patient management
+- [x] PHASE 2 — Core clinic system (2026-12-03, verified by parent: 68 tests/10 files, tsc clean, build ok). Notes: staff invite = MVP create-with-password (no email delivery yet); logo upload/branch UI deferred; GET-only HTTP smoke (Playwright e2e later); plans/subscriptions UI = Phase 7.
+- [x] PHASE 3A — Patient intake submission (2026-12-03, verified by parent: 97 tests/14 files, tsc clean). Default form auto-published at clinic creation (deliberate deviation from ARCHITECTURE §9 drafts rule — registration works immediately; builder publish flow in 3B). Duplicate review stores strongest candidate only; consent attaches to patient after staff "link existing"; no upload fields yet; no extra public throttle beyond token max_uses; browser e2e pending Phase 8.
+- [x] PHASE 3B — Form builder + versioning (2026-12-03, verified by parent: 108 tests/16 files, tsc clean, own build run OK 27 pages). Scenario E proven: v2 publish keeps v1 unchanged; DB trigger rejects direct history edits; disable→unavailable state; duplicate forms independent. Run ended early on DeepSeek "Insufficient Balance" AFTER tests/build passed (tail summary never printed).
+- [ ] PHASE 4 — Patient management — **BLOCKED: DeepSeek account out of credit for OpenCode runs (2026-12-03)**
 - [ ] PHASE 5 — Doctor workspace
 - [ ] PHASE 6 — Monitoring and reporting
 - [ ] PHASE 7 — SaaS management
@@ -46,3 +50,196 @@
 - Synthetic data only. Never real patient data. No fabricated test results in reports.
 - No `git push` / publish / deploy without explicit owner approval.
 - Do not mark a feature done without actually running it.
+
+---
+
+## PHASE 1B — Auth foundation + base design system (done 2026-12-03)
+
+### Delivered
+- Migration `20261202171013_auth_foundation` (applied): `password_reset_tokens` (SHA-256 hash only, `expires_at`, single-use `used_at`), `login_attempts` (DB-backed email/IP failure counter), `users.mfa_last_used_step` (TOTP replay guard).
+- `src/lib/auth/`: `password.ts` (bcrypt cost 12 + policy), `token.ts` (32-byte base64url tokens, SHA-256 hashes, constant-time compare), `session.ts` + `session-policy.ts` (server-side `user_sessions`, revocation, expiry, last-seen throttle), `cookies.ts` (HttpOnly, SameSite=Lax, Secure in production, TTL from `SESSION_TTL_HOURS`), `rate-limit.ts` (PostgreSQL counter, 5 failures/email and 25/IP per 15 min), `mfa.ts` (RFC 6238 TOTP, AES-256-GCM secret storage), `roles.ts` (full role matrix), `guards.ts` (`requireAuth`, `requireTenant`, `requireRole`, `requirePermission`, `ensureResourceClinic`; membership re-read from DB every request), `security-log.ts`, `request.ts`.
+- `src/modules/authentication/`: Zod schemas, login/logout service, password reset request + single-use confirm (revokes all sessions), MFA enrolment/confirm, and server actions. Login form is wired to the real action; no mock auth.
+- Routes: `(auth)/login`, `(auth)/forgot-password`, `(auth)/reset-password/[token]`, authenticated `/account/security` (MFA), and guarded `/c/[clinicSlug]` landing. Root layout uses Inter; `globals.css` defines teal `brand` scale, neutral surfaces, card radius/shadow, form/button primitives.
+- Tests: 8 files / 54 tests. Unit coverage for token hashing, password hashing/policy, session expiry/revocation, TTL parsing + cookie flags, rate-limit policy, full role matrix, TOTP vectors/replay/encryption. Real-DB integration creates two clinics + owner/nurse/doctor, logs in, validates sessions, proves wrong-clinic resolution returns 404, checks permission/role denials, expired sessions, DB throttling, and reset-token hashing/single-use/expiry.
+
+### Verification (actual command output)
+- `npm test` → `Test Files 8 passed (8)`, `Tests 54 passed (54)`, duration 2.90s, exit 0.
+- `npx tsc --noEmit` → no output, `TSC_EXIT=0`.
+- `npm run build` → Next.js 16.5.0 compiled successfully, TypeScript finished, 9/9 static pages generated, exit 0. Routes: `/` (static), `/login` (partial), `/forgot-password` (static), `/reset-password/[token]` (partial), `/c/[clinicSlug]` (partial), `/account/security` (partial).
+- `npm run lint` → no errors or warnings.
+- Live HTTP smoke against `next start`: synthetic owner POST to `/login` returned `303`, `LOCATION=/c/<slug>`, `SET_COOKIE_HTTPONLY=true`, `SET_COOKIE_SAMESITE_LAX=true`, session cookie present. Synthetic smoke rows were deleted afterwards.
+
+### Notes / limitations (not silently skipped)
+- MFA enforcement is per-user via `users.mfa_enabled`; mandatory MFA for `super_admin` / `clinic_owner` / `clinic_admin` remains later hardening per ARCHITECTURE §4.
+- Email has only the `console` driver. Reset tokens are created, hashed, expiring and single-use, but the reset link is not delivered until SMTP is configured; the console driver logs masked recipient + template only (never the link/token).
+- Current local `AUTH_SECRET` does not meet the 32-character minimum. Login still works because request fingerprinting degrades safely, but MFA secret encryption requires rotating `AUTH_SECRET` in `.env` (owner action; `.env` was not modified).
+- Assignment-scoped reads (nurse assigned-patient, doctor own-patient reports) are withheld until Phase 4 assignment checks; nurses have no `MEDICAL_READ`/consultation permissions by default.
+- Role/permission reference rows still need a seed script; the integration test upserts the five roles it needs.
+
+---
+
+## PHASE 2 — Core clinic system (done 2026-12-03)
+
+### Route decision (documented)
+- The clinic workspace lives at **`/c/[clinicSlug]`**, not `/dashboard`. This matches ARCHITECTURE §3.2 tenant resolution and the Phase 1 guarded landing route, keeps the clinic identity in the URL, and lets a user with several memberships resolve exactly one clinic per request.
+- Platform administration lives at **`/platform`** with `/platform/login`, `/platform/clinics`.
+
+### Database
+- New migration `20261202172536_phase2_platform_sessions` adds `platform_sessions` (server-side, revocable platform-admin sessions, token hash only). `platform_users` remains the canonical platform identity; clinic staff remain in `users`.
+- No existing table or column was altered, and `.env` was not touched.
+
+### Clinics module (`src/modules/clinics/`)
+- `createClinic`: one transaction creates the clinic (active for manual sandbox onboarding), the per-clinic `clinic_settings` rows (`branding`, `registration`), the owner `users` row with bcrypt hash, the `clinic_owner` membership, and a 256-bit registration token. The plaintext token is returned once; only its SHA-256 hash and an 8-character prefix are stored. Creates an audit row.
+- `updateClinicProfile` / `getClinicProfile`: profile, contact, address, timezone and brand colour; Zod validation; owner-only mutation (`clinic:profile:manage`); audit row. Cross-clinic ids are rejected with 404, a `PERMISSION_DENIED` security event and a `security.cross_clinic_access_denied` audit row.
+- Staff: `listStaff`, `createStaff`, `setStaffStatus`. Owner may create clinic admins, doctors and nurses; clinic admins may create doctors and nurses only; owners/admins cannot create owners or super admins. Suspending a membership revokes that user's clinic-scoped sessions immediately. Passwords are bcrypt hashes; no plaintext is stored or audited.
+- Registration tokens/QR: `createRegistrationToken`, `revokeRegistrationToken`, `listRegistrationTokens`, `validateRegistrationToken`. QR PNG data URLs are rendered server-side with `qrcode`. Validation is a real hash lookup plus purpose, expiry, revocation, usage-limit and clinic-status checks.
+- Overview: `getClinicOverview` reads real clinic-scoped counts (total patients, 30-day registrations, pending submissions, incomplete forms, upcoming appointments, active staff) and recent audit activity. Values unavailable to a role are shown as `—`, never as hardcoded numbers.
+
+### Dashboard and routes
+- Sidebar shell matches REQUIREMENTS §7.2: Overview, Patients, Patient Registration, Intake Forms, Consultations, Progress Monitoring, Appointments, Documents, Reports, Staff, Settings, Subscription.
+- Implemented now: Overview, Patient Registration (QR/token management), Staff, Settings.
+- Phase empty states (real routes, no dead links): Patients (Phase 4), Intake Forms (Phase 3), Consultations (Phase 5), Progress Monitoring (Phase 6), Appointments (Phase 6), Documents (Phase 4), Reports (Phase 6), Subscription (Phase 7).
+- Staff nav is hidden for roles lacking `clinic:staff:read`; the service still enforces the denial server-side.
+- `/register/[token]` is public, mobile-first, `noindex`, and validates the real token before showing the clinic name. The form itself is a documented Phase 3 placeholder; no patient data is collected yet.
+
+### Platform administration
+- `/platform/login` authenticates a `platform_users` row with bcrypt, DB-backed throttling and a server-side `platform_sessions` cookie.
+- `/platform/clinics` lists clinics with owner, status, membership/patient counts and creation date; creates a clinic + owner + first registration QR; suspends and reactivates clinics. Suspension sets `clinics.status = suspended`, records a reason, revokes clinic-scoped sessions and writes platform audit rows. Platform pages expose no patient, consultation, document or form-answer records.
+- `npx tsx scripts/create-platform-admin.ts --email <email> --name "<name>" --password "<password>"` provisions/updates a platform administrator (no default credentials committed).
+
+### Tests added
+- Unit (`tests/unit/clinics/schemas.test.ts`): slug rules, IANA timezone validation, optional profile fields, brand colour, role-option restrictions, staff role rejection for owner/platform roles, token setting coercion/defaults.
+- Integration (`tests/integration/clinics.test.ts`, real PostgreSQL): clinic creation writes settings/owner/token hash; duplicate slug rejected; profile update persists branding; Clinic A owner cannot read/update Clinic B (404 + security event + audit row); nurse cannot list or create staff; admin cannot create another admin; owner suspends/reactivates staff and the clinic session is revoked; registration token hash/expiry/revocation/QR behaviour; platform login, clinic listing, suspension blocks tenant access, reactivation restores it.
+
+### Verification (actual command output)
+- `npm test` → `Test Files 10 passed (10)`, `Tests 68 passed (68)`, duration 7.73s, exit 0.
+- `npx tsc --noEmit` → no output, exit 0.
+- `npm run lint` → no errors or warnings, exit 0.
+- `npm run build` → Next.js 16.5.0 compiled successfully, TypeScript finished, 24/24 static pages generated, exit 0. All 12 clinic routes plus `/platform`, `/platform/login`, `/platform/clinics` and `/register/[token]` are present.
+- Live HTTP smoke against `next start` with synthetic rows (deleted afterwards): overview `200` contains "Total patients"; settings `200`; staff `200`; registration `200`; forms placeholder `200`; platform clinics `200`; valid registration `200` with "This link is valid"; invalid token `200` with rejection copy; unauthenticated clinic/platform requests rendered redirects to `/login` and `/platform/login` respectively. Smoke rows were removed.
+
+### Notes / limitations
+- Staff "invitation" is MVP account creation with an initial password set by the owner/admin; no email delivery yet (console email driver).
+- Logo upload is not built; branding currently covers clinic name, contact, address, timezone and brand colour.
+- Branch CRUD UI is deferred (schema and settings foundation exist).
+- Platform plans, subscriptions and platform audit browser remain Phase 7; `/platform` intentionally exposes only clinic list/create/suspend/reactivate.
+- `platform_sessions` was added because `user_sessions` is FK-bound to clinic `users`; platform admins must not receive a clinic membership.
+
+---
+
+## PHASE 3A — Patient intake submission workflow (done 2026-12-03)
+
+### Delivered
+- Migration `20261203091410_phase3a_intake_submission` (applied). Adds `form_submissions.duplicate_match_type`, `form_submissions.duplicate_candidate_patient_id` (FK to `patients`, `ON DELETE SET NULL`) and a duplicate-review index. The same migration backfills a default published intake form for every existing clinic that had none, using the clinic owner (or first active member) as publisher.
+- Default form definition in `src/modules/intake/default-form.ts`: 5 sections (personal, measurements, medical, additional, consent) and 26 fields covering MyKid/NRIC/passport type + number, DOB, gender, phone, email, address, height/weight/waist, conditions, allergies, medications, family/previous history, previous treatment, nullable pregnancy/breastfeeding status, goals, previous attempts, other notes and a required privacy-consent checkbox. Version settings freeze section/field labels and the consent notice text/version (`2026-12-03-v1`); checksum is a SHA-256 of the canonical definition.
+- Clinic creation now seeds `intake_forms` + `intake_form_versions` + `intake_form_fields` inside the same transaction as the clinic owner/membership/token, records an audit row `clinic.intake_form.seeded`, and sets `published_version_id`.
+- Public registration at `/register/[token]`: token hash/purpose/expiry/revocation/usage/clinic-status validation, clinic name from the token, mobile-first 5-step flow (personal → measurements → medical → additional → review + consent + submit), progress bar, per-field inline Zod validation, server field errors mapped to the exact step, and `sessionStorage` draft persistence keyed by form version. Draft is cleared after success. The confirmation page shows the clinic reference for a newly created patient and explains duplicate review without making medical claims.
+- Server pipeline `src/modules/intake/service.ts`: locks the registration token row (`FOR UPDATE`), resolves clinic/form/version server-side, validates answers against the frozen version (unknown field id, wrong type, invalid option/date/number, missing required, duplicate answers all rejected), detects duplicates clinic-scoped, allocates patient codes atomically from `clinics.next_patient_number` (`SC-000001`), creates `form_submissions` as DRAFT then SUBMITTED, stores `form_answers` with frozen `field_id` + `field_key`, stores the consent snapshot, records `patient_consents` for new patients, increments token usage and writes `intake.submission.draft_created` + `intake.submission.submitted` audit rows in one transaction.
+- Duplicate policy (`src/modules/intake/duplicate.ts`): normalised exact ID → `id_exact` hard block (no second patient; submission linked to existing candidate); exact normalised phone → `phone_exact` soft flag; normalised name + DOB → `name_dob` soft flag. Exact ID wins over phone over name+DOB. No automatic merge and no overwrite of the candidate patient. Hard/soft matches set `duplicate_review_required`, `duplicate_match_type` and `duplicate_candidate_patient_id`.
+- Staff queue at `/c/[clinicSlug]/registration`: real submission list with patient name/code/phone, form version, submitted time, status badge and duplicate-review flag. Detail page `/c/[clinicSlug]/registration/[submissionId]` renders answers grouped by the pinned version's sections, shows the consent snapshot/checksum and duplicate candidate, and exposes review actions (under review, reviewed, requires additional info). Clinic admins can resolve duplicates by linking the existing patient or explicitly creating a new patient; an exact ID match cannot create a second patient. `INTAKE_SUBMISSION_REVIEW` is enforced server-side; owners remain read-only by default per the role matrix.
+- `/c/[clinicSlug]/forms` now shows the real default form, published version, field/section counts, consent version and checksum instead of a Phase 3 placeholder. It clearly marks custom building/publishing as the next step.
+
+### Tests added
+- Unit (`tests/unit/intake/duplicate.test.ts`): ID/phone/name normalisation, hard vs soft match, precedence, no-match.
+- Unit (`tests/unit/intake/validation.test.ts`): unknown field id, wrong number type, missing required, unconfirmed consent, ranges, invalid options/dates/future dates, duplicate answers, multi-select, optional blanks, default-form completeness/version fields.
+- Unit (`tests/unit/intake/client-validation.test.ts`): inline Zod field validation and typed payload conversion.
+- Integration (`tests/integration/intake.test.ts`, real PostgreSQL): seeded published form; happy path creates `SC-000001`, pinned `form_version_id`, answer rows, consent snapshot + `patient_consents`, token usage and both audit rows; exact MyKid duplicate creates no second patient and flags `id_exact`; two clinics/tokens stay isolated and cross-version field ids are rejected; tampered payloads write nothing; staff queue/detail/status actions; soft phone match resolved by staff into a new patient (`SC-000002`, linked as duplicate-of) without auto-merge; hard ID duplicate blocks staff create-new but allows link-existing.
+
+### Verification (actual command output)
+- `npm test` → `Test Files 14 passed (14)`, `Tests 97 passed (97)`, duration 21.66s, exit 0.
+- `npx tsc --noEmit` → no output, exit 0.
+- `npm run lint` → no errors or warnings, exit 0.
+- `npm run build` → Next.js 16.5.0 compiled successfully, TypeScript finished, 25/25 static pages generated, exit 0. New routes present: `/register/[token]`, `/c/[clinicSlug]/registration/[submissionId]`; registration and forms routes built as partial-render dynamic pages.
+- Live HTTP smoke against `next start` with one synthetic clinic/token (rows removed afterwards):
+  - `/register/<valid token>` → `200`, contains the token's clinic name, "About you", "Continue" and the consent notice text.
+  - `/register/not-a-real-token-value-1234` → `200`, contains the invalid-link copy.
+  - Authenticated `/c/<slug>/registration` → `200`, contains "Intake submissions" and the submitted patient.
+  - Authenticated submission detail → `200`, contains "About you", the patient name, "Consent snapshot", version 1 and the read-only-owner message.
+  - Authenticated `/c/<slug>/forms` → `200`, shows "Clinic default", "Published version 1", 26 fields, 5 sections and consent `2026-12-03-v1`.
+
+### Notes / limitations (not silently skipped)
+- `ARCHITECTURE.md` §9 says seeded templates are drafts, never auto-published. The default intake form is published during clinic creation because Phase 3A requires a working public form immediately. The owner is recorded as publisher; clinic review of the default template is still an owner task. This is a deliberate, documented deviation for this phase.
+- Duplicate review stores the strongest candidate only (`duplicate_candidate_patient_id`) rather than a candidate list. Further candidates are re-evaluated by the review UI later if needed.
+- For duplicate-linked submissions, no `patient_consents` row is attributed to the candidate until staff confirm "link existing"; the consent snapshot is always stored on the submission. Staff "create new" records consent on the new patient.
+- The public form has no file-upload fields in the default version; file upload handling remains a later form-field task.
+- Public submission throttling beyond token `max_uses` is not implemented yet (Phase 8 hardening); token use is row-locked so concurrent submissions cannot exceed the use limit.
+- The form builder (create/duplicate/reorder/publish custom versions) is not part of 3A; the default version and its immutability/pinning are live, and the forms page is read-only.
+- SMS/email notification of new submissions via the outbox is not wired yet; staff see the queue immediately and the audit rows are written in the submission transaction.
+
+---
+
+## PHASE 3B — Intake form builder + immutable versioning (done 2026-12-03)
+
+### Delivered
+- Migration `20261203120000_phase3b_form_builder` (applied):
+  - `clinics.default_intake_form_id` FK → `intake_forms(id)` (`ON DELETE SET NULL`) with an index and a backfill that prefers the seeded template. This is the explicit form selection used by public registration (the original schema had no token → form FK).
+  - Immutability triggers `intake_form_versions_immutable` and `intake_form_fields_immutable`. Any UPDATE/DELETE on a row belonging to a published version raises SQLSTATE `23514`, and fields cannot be inserted into a published version either. A session GUC, `slimcare.form_history_maintenance=on`, is reserved for migration/test teardown only; application code never sets it.
+- Forms list at `/c/[clinicSlug]/forms` (replaces the 3A read-only card): name, published version, status, submission count, updated date, draft-in-progress badge, consent version, checksum prefix, and actions create / edit builder / preview / duplicate / disable / “use for registration”.
+- Builder at `/c/[clinicSlug]/forms/[formId]`: add/remove/reorder sections and fields; field types short_text, long_text, number, date, dropdown, radio, checkbox_group, yes_no, checkbox (needed for the consent field), and file; required toggle, help text, placeholder, sensitive flag, numeric min/max, text length, email/phone format, date bounds, dropdown/radio/checkbox-group option editor. Zod validates the full payload server-side (`builderFormPayloadSchema`), with publish-only rules (`full_name` short text field, required consent checkbox, file fields optional until Phase 8).
+- **Explicit save is the chosen model (not autosave).** Edits stay in the browser until “Save draft” or “Publish version”. Saving creates/updates a draft version and replaces only draft field rows. Publishing persists the current editor state, flips the draft to `published`, computes the SHA-256 checksum, and repoints `intake_forms.published_version_id`. Opening the builder after a publish starts from the published version and the next save/publish creates a fresh draft v+1. No prior published version is updated or retired.
+- Preview at `/c/[clinicSlug]/forms/[formId]/preview`: reuses the public registration component so the saved draft renders exactly as patients see it; submission and draft persistence are disabled and a preview banner is shown. If no draft is saved, the preview shows the current published version with a note.
+- Public registration `/register/[token]` now resolves the clinic’s `default_intake_form_id` explicitly and renders that form’s latest published version. Resolution rule for legacy clinics with a null pointer: oldest template form with a published version, then oldest form with any published version. Once a default pointer exists it is authoritative — disabling it closes registration rather than silently switching forms.
+- Disable sets `intake_forms.status = retired`; public registration returns the new `form_disabled` reason and renders “Registration is closed”. Published history and existing submissions remain unchanged. Publishing a new version re-enables the form.
+- Duplicate creates a new form in `draft` with an independent v1 draft and copied field rows/options/settings. Create starts a new draft from the standard questionnaire. Both are clinic-scoped and audit-logged. The registration page now names the form/version that links will use and links to Intake Forms.
+- File fields are persisted in form definitions and rendered as unavailable on the patient form; upload/storage collection is deliberately not wired (Phase 8). Draft payloads permit incomplete forms; publish blocks incomplete required rules.
+
+### Tests added
+- Unit `tests/unit/intake/builder.test.ts` (7 tests): client-safe builder serialization, key slugging/uniqueness, option normalization and duplicate rejection, numeric/length validation conversion, section/field round-trip from stored versions, publish-only readiness rules.
+- Integration `tests/integration/form-builder.test.ts` (4 tests, real PostgreSQL, Scenario E): v1 submit → publish v2 with changed labels/new field → v2 submit; submission 1 still resolves v1 answers/labels and submission 2 resolves v2; direct UPDATE/DELETE on published v1 fields and UPDATE on the published version are rejected by the trigger and the rows remain intact; disable returns `form_disabled` and submission fails with `form_unavailable`; save creates draft v2 while public stays on v1 and preview shows the saved draft; duplicate/create produce independent field rows and copies do not mutate the source.
+- Existing integration teardown enables the maintenance GUC inside a transaction before deleting form history.
+
+### Verification (actual command output)
+- `npx tsc --noEmit` → no output, `TSC_EXIT=0`.
+- `npm run lint` → no errors or warnings, exit 0.
+- `npm test` → `Test Files 16 passed (16)`, `Tests 108 passed (108)`, duration 27.31s, exit 0.
+- `npm run build` → Next.js 16.5.0 compiled successfully, TypeScript finished, 27/27 static pages generated, exit 0. New routes: `/c/[clinicSlug]/forms/[formId]` and `/c/[clinicSlug]/forms/[formId]/preview`; forms list/registration/preview built as partial-render dynamic pages.
+- Live HTTP smoke against `next start` with one synthetic clinic (rows removed afterwards):
+  - `/c/<slug>/forms` → `200`, contains the form name and “Registration form”.
+  - `/c/<slug>/forms/<formId>` → `200`, contains “Explicit save” and “Publish version v2”.
+  - `/c/<slug>/forms/<formId>/preview` → `200`, contains “Preview mode” and the patient field labels.
+  - `/register/<token>` → `200` with the form; after disabling the default form → `200` with “Registration is closed”.
+
+### Notes / limitations
+- The explicit-save model was chosen over autosave so publishing always snapshots a deliberate, fully validated document and two tabs cannot race partial drafts. The builder notes this in the UI.
+- Immutability is enforced by triggers, not by Prisma middleware. The GUC escape hatch is intentionally documented for teardown/maintenance; it is never referenced by application code.
+- Publishing a draft freezes that `intake_form_version` row (created when the draft was first saved, or at publish if the user publishes directly). This is the v+1 snapshot relative to the prior published version.
+- File upload collection/storage, antivirus scanning and document linkage remain Phase 8. A required file field is rejected at publish so patients are never blocked by an unusable upload question.
+- `full_name` (short text) and a required consent checkbox are publish requirements because the patient registration pipeline depends on them; drafts may omit them.
+- The default form seeded at clinic creation is still auto-published (documented 3A deviation from ARCHITECTURE §9) so registration works immediately; owners can now edit it through the builder and publish v2+.
+- No form deletion UI; disable is the supported off-switch so published history is never destroyed. Form names remain unique per clinic, including after any future soft delete.
+
+---
+
+## PHASE 4 — Patient management directory + profile (done 2026-12-03)
+
+### Delivered
+- Migration `20261203150000_phase4_patients` (applied): `patients.archived_at`, `patients.archived_by_id` (FK → `users`, `ON DELETE SET NULL`), `patients.archived_reason`, and indexes on `(clinic_id, deleted_at)` and `(clinic_id, archived_at)`. Archive uses `deleted_at` as the existing visibility flag and keeps the reason/actor on the patient row. No hard delete path was added.
+- Patients module `src/modules/patients/`:
+  - Directory service with server-side search (name, phone, patient code), registration-status filter, active/archived filter, sortable code/name/phone/registered/status columns and server-side pagination. Every query includes `clinic_id: ctx.clinicId`.
+  - Profile service with overview, personal information, structured medical history (conditions, allergies, medications), pinned questionnaire submissions, consultations, latest measurements, flags and per-patient activity history.
+  - Manual walk-in creation source is stored as `registration_source = 'staff_created'`; patient codes are allocated transactionally from `clinics.next_patient_number` (e.g. `SC-000001`). The staff form runs the same frozen-field validator as public intake (`validateAnswersAgainstVersion`) plus Zod at the action boundary.
+  - Personal-information edits are Zod-validated, normalise name/phone/ID, and write audit rows containing changed field names only (no phone, ID or address values). Medical/allergy/medication writes and removals are audited and soft-removed.
+- Directory at `/c/[clinicSlug]/patients`: search/filter form, sortable table, last consultation, active/archived filter, pagination and empty states. Create link only appears for roles with `patient:create`.
+- Create form at `/c/[clinicSlug]/patients/new` for administrators/nurses, with inline field errors and a link to the new profile.
+- Profile at `/c/[clinicSlug]/patients/[patientId]` with all eight tabs: Overview, Personal Information, Medical History, Questionnaires, Consultations, Progress, Documents, Activity History. Consultations/Progress/Documents show explicit Phase 5/6 empty states; Overview reads real database summaries only.
+- Questionnaire rows link to the existing pinned-version `/registration/[submissionId]` answer view when the role has intake-submission read; otherwise the row states that access is restricted.
+- Permissions aligned to the explicit Phase 4 requirement: owner/admin/doctor full patient-profile read; admin/doctor medical writes; nurse read + personal-information intake edits with no medical writes; owner/admin archive; `super_admin` remains platform-only with no patient permission.
+- Role matrix unit/integration expectations were updated for the Phase 4 read/write split (owner/admin medical read, admin medical write, nurse medical read-only).
+
+### Tests added
+- Integration `tests/integration/patients.test.ts` (14 tests, real PostgreSQL, synthetic clinics only): per-clinic patient code allocation and `staff_created` source; intake-validation reuse (future DOB, duplicate ID); Clinic A directory never returns Clinic B rows; name/phone/code search; status filter; latest consultation in the directory/profile; name sort + server pagination; nurse edits phone with audited field names; nurse blocked from medical history/allergy/medication writes; doctor adds structured records and soft-archives one; super-admin direct service call denied; cross-clinic profile read denied with a security event; owner archive hides the patient from the default directory and keeps it in the archived filter; create/edit/archive audit rows and newest-first activity history.
+- Existing role/unit and auth integration assertions were updated to the Phase 4 permission matrix.
+
+### Verification (actual command output)
+- `npm test` → `Test Files 17 passed (17)`, `Tests 122 passed (122)`, duration 23.00s, exit 0.
+- `npx tsc --noEmit` → no output, exit 0.
+- `npm run lint` → no errors or warnings, exit 0.
+- `npm run build` → Next.js 16.5.0 compiled successfully, TypeScript finished, 29/29 static pages generated, exit 0. New routes present: `/c/[clinicSlug]/patients`, `/c/[clinicSlug]/patients/[patientId]`, `/c/[clinicSlug]/patients/new`.
+
+### Notes / limitations
+- Archive is a visibility change only: the patient, submissions, medical history and audit rows remain in the database. There is no restore/unarchive UI yet; the archived filter exposes retained records for read-only review.
+- The Phase 4 requirement for owner/admin full read and admin medical editing intentionally extends the earlier ARCHITECTURE §4 default matrix (which withheld clinical reads from owners/admins). The role tests and this status entry document that change; explicit membership grants remain additive on top.
+- Consultations, progress monitoring and documents remain Phase 5/6; their profile tabs are deliberate empty states, while Overview still reads any real consultation/measurement rows already present.
+- No browser click-through/E2E test was added this phase. Page rendering is covered by the production build; server behaviour is covered by real-database integration tests.
+
+
