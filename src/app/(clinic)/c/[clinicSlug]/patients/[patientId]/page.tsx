@@ -6,6 +6,7 @@ import { Permission } from "@/generated/prisma/enums";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { PageSkeleton } from "@/components/dashboard/page-skeleton";
 import { TenantAccessError } from "@/components/dashboard/tenant-access-error";
+import { ProgressTab } from "@/components/progress/progress-tab";
 import { ArchivePatientForm } from "@/components/patients/archive-patient-form";
 import {
   AddAllergyForm,
@@ -938,11 +939,7 @@ async function Content({
           />
         ) : null}
         {tab === "progress" ? (
-          <EmptyPhase
-            phase="Phase 6"
-            title="Progress monitoring not built yet"
-            description="Historical measurements, BMI calculations and charts arrive in Phase 6. Measurements already collected through intake appear in the Overview summary."
-          />
+          <ProgressTab ctx={ctx} patientId={profile.id} />
         ) : null}
         {tab === "documents" ? (
           <EmptyPhase

@@ -1321,6 +1321,7 @@ model ProgressRecord {
   recordedBy User    @relation("ProgressRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
 
   @@index([clinicId, patientId, measuredAt])
+  @@index([clinicId, measuredAt])
   @@index([clinicId, source])
   @@map("progress_records")
 }
