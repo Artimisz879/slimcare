@@ -279,3 +279,49 @@
 - Amendments never change `consultation_date`; a correction documents the same encounter. Version numbers are per revision chain rooted at the original consultation.
 
 
+
+---
+
+## PHASE 6 — Progress monitoring + PDF reports (done 2026-12-03)
+
+### Delivered
+- Migration `20261204000000_phase6-progress` (applied): clinic-wide `(clinic_id, measured_at)` index, physical plausibility CHECK constraints on `progress_records` (weight 20-400 kg, height 50-250 cm, waist 30-300 cm, systolic 50-260, diastolic 30-160, systolic > diastolic when both present, derived BMI 5-200), and an append-only trigger that rejects any UPDATE or DELETE with SQLSTATE `23514`. A session GUC `slimcare.progress_history_maintenance=on` is reserved for migration/test teardown only; application code never sets it.
+- Progress module `src/modules/progress/`:
+  - Unit-aware validation (kg/lb and cm/m converted to metric before range checks). Nonsense ranges are rejected server-side; the same CHECK constraints backstop the database.
+  - Server-side BMI = kg / m², rounded to 2 decimals and stored on the row. Charts/reports use a display-only recompute from weight/height (with the stored value as fallback).
+  - Measurement history is append-only. Recording always inserts a new `progress_records` row; there is no edit/delete service path, and `updateMeasurement`/`deleteMeasurement` explicitly reject with `ForbiddenError`.
+  - Access policy: owner, administrator, doctor and nurse can record and view measurements (nurses may record blood pressure); report export is owner/administrator/doctor only. Every query is clinic-scoped; a foreign patient id returns 404 and writes a security event + audit row.
+  - Audit action `progress.measurement.recorded` stores field names/source only, never clinical values.
+- Patient Progress tab now renders `<ProgressTab>` (separate from the Consultations tab): measurement form, weight-over-time and BMI-over-time recharts (empty state below two points), full newest-first history table, and a PDF download link when the role can export.
+- `/c/[clinicSlug]/progress` shows a clinic-wide recording form, summary counts, and the newest 30 measurements with per-patient links to the Progress tab.
+- Reporting module `src/modules/reporting/`:
+  - Patient progress PDF: clinic brand colour/name/legal details/contact, optional logo read from `storage/` or `public/`, patient code/name/demographics, generation date, complete measurement table, BMI trend line, medical-safety disclaimer.
+  - Clinic activity PDF: registrations in an inclusive UTC date range (patient code/name/registered time/status) plus total.
+  - Consultation history is included only when `src/modules/consultations/service.ts` exists; on this branch that module is absent, so the report omits it without failing.
+  - `report_generated` audit row is written after each successful generation.
+  - PDF route `GET /c/[clinicSlug]/reports/download?type=patient|activity` requires an authenticated clinic membership, enforces REPORT_READ + REPORT_EXPORT, returns `200 application/pdf` with `Content-Disposition: attachment` and `Cache-Control: private, no-store`, and streams bytes from memory. It is not a public file.
+  - `/c/[clinicSlug]/reports` provides real download forms (patient selector / date range) and a medical-safety note.
+- **PDF library choice:** `pdf-lib` rather than `@react-pdf/renderer`. pdf-lib is pure JS, small, has no React reconciler/bundler configuration, and allows explicit A4 pagination and header/footer control inside the Route Handler. Recharts 3.11 is used for the client charts.
+
+### File-contract note
+- One additional Route Handler file was required under `src/app/(clinic)/c/[clinicSlug]/reports/download/route.ts` because Next.js only supports Route Handlers inside `app/`. It is isolated to the reports feature (no Phase 5 paths touched); all logic lives in `src/modules/reporting/`. The allowed patient profile, `/progress` and `/reports` pages were edited; no globals, layouts, other modules/tests or older migrations were changed.
+
+### Tests added
+- Unit `tests/unit/progress/measurement.test.ts` (8): BMI kg/m², lb/m conversion, display recompute, range rejection, unpaired/reversed BP, empty measurement, future date, schema coercion.
+- Unit `tests/unit/reporting/schemas.test.ts` (3): default 30-day range, invalid/reversed ranges, half-open UTC interval.
+- Integration `tests/integration/progress.test.ts` (9, real PostgreSQL): two visits kept as separate rows with correct BMI and first row unchanged; lb/m conversion; chronological chart series + clinic recent list; nonsense ranges rejected with no row written; owner/admin/doctor/nurse recording (including BP); nurse service edit/delete denied; raw UPDATE/DELETE rejected by the trigger; cross-clinic patient denied with security event; audit row contains field names but no clinical values.
+- Integration `tests/integration/reports.test.ts` (9, real PostgreSQL + mocked `next/headers` cookie store): patient report data/PDF magic bytes/audit; activity report range count/PDF/audit; wrong-clinic 404 + security event; nurse export denied while measurement recording succeeds; route 200 `application/pdf` + `%PDF` for admin and doctor; wrong-clinic 404; unauthenticated 401; nurse hidden 404.
+
+### Verification (actual command output)
+- `npm test` → `Test Files 21 passed (21)`, `Tests 152 passed (152)`, duration 38.44s, exit 0.
+- `npx tsc --noEmit` → `TSC_EXIT=0`.
+- `npm run lint` → no errors or warnings, exit 0.
+- `npm run build` → Next.js 16.5.0 compiled successfully, `BUILD_EXIT=0`, 29/29 static pages generated. New routes present: `/c/[clinicSlug]/reports/download` (dynamic) plus the existing `/progress` and `/reports` pages. Route handlers cannot be combined with `cacheComponents` route-segment `runtime`, so the handler relies on the default Node.js runtime.
+
+### Notes / limitations
+- PDF text uses pdf-lib standard Helvetica fonts (WinAnsi); characters outside that encoding (e.g. some CJK names) are rendered as `?`. Embedding a Unicode TTF is a later enhancement.
+- Logo support reads PNG/JPEG from `storage/` or `public/` by `clinics.logo_key`; clinic logo upload UI is still not built, so most clinics will render text-only headers.
+- Activity report date ranges use UTC calendar days; per-clinic timezone display is applied to timestamps, not to range boundaries.
+- The append-only trigger blocks all updates/deletes, including soft deletion. There is no UI or service to amend a historical measurement by design; correction is a new measurement row.
+- Consultation history in reports is guarded by file existence and omitted on this branch. When Phase 5 lands and the module file exists, the report queries real clinic-scoped consultations directly.
+- No browser/E2E click-through for charts or PDF download; server behaviour is covered by the production build and real-database integration tests.
