@@ -399,8 +399,13 @@ afterAll(async () => {
     });
     await tx.intakeForm.deleteMany({ where: { clinicId: { in: clinicIds } } });
   });
-  await prisma.progressRecord.deleteMany({
-    where: { clinicId: { in: clinicIds } },
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRawUnsafe(
+      "SELECT set_config('slimcare.progress_history_maintenance', 'on', true)",
+    );
+    await tx.progressRecord.deleteMany({
+      where: { clinicId: { in: clinicIds } },
+    });
   });
   await prisma.patientAssignment.deleteMany({
     where: { clinicId: { in: clinicIds } },
