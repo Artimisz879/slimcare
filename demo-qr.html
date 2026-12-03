@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SlimCare — QR for clinic counter</title>
+<style>
+  :root { color-scheme: light; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: Inter, system-ui, sans-serif; background:#fff; color:#0f172a;
+         display:flex; align-items:center; justify-content:center; min-height:100vh; }
+  .card { text-align:center; padding:48px; border:1px solid #e2e8f0; border-radius:20px; }
+  h1 { font-size:22px; margin-bottom:6px; }
+  p { color:#475569; font-size:14px; margin-bottom:20px; }
+  img { width:280px; height:280px; }
+  .url { margin-top:14px; font-size:11px; color:#94a3b8; word-break:break-all; max-width:320px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Halo Wellness Clinic</h1>
+    <p>Patient self-registration — scan to start</p>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=http%3A%2F%2Flocalhost%3A3000%2Fregister%2FTx9rcpYjpvtUoD8z6wC5rom3GcCC8IjF6f-WQN_O3DE" alt="Registration QR">
+    <div class="url">localhost:3000/register/Tx9rcpYjpvtUoD8z6wC5rom3GcCC8IjF6f-WQN_O3DE</div>
+  </div>
+</body>
+</html>

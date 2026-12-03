@@ -36,9 +36,9 @@
 - [x] PHASE 2 — Core clinic system (2026-12-03, verified by parent: 68 tests/10 files, tsc clean, build ok). Notes: staff invite = MVP create-with-password (no email delivery yet); logo upload/branch UI deferred; GET-only HTTP smoke (Playwright e2e later); plans/subscriptions UI = Phase 7.
 - [x] PHASE 3A — Patient intake submission (2026-12-03, verified by parent: 97 tests/14 files, tsc clean). Default form auto-published at clinic creation (deliberate deviation from ARCHITECTURE §9 drafts rule — registration works immediately; builder publish flow in 3B). Duplicate review stores strongest candidate only; consent attaches to patient after staff "link existing"; no upload fields yet; no extra public throttle beyond token max_uses; browser e2e pending Phase 8.
 - [x] PHASE 3B — Form builder + versioning (2026-12-03, verified by parent: 108 tests/16 files, tsc clean, own build run OK 27 pages). Scenario E proven: v2 publish keeps v1 unchanged; DB trigger rejects direct history edits; disable→unavailable state; duplicate forms independent. Run ended early on DeepSeek "Insufficient Balance" AFTER tests/build passed (tail summary never printed).
-- [ ] PHASE 4 — Patient management — **BLOCKED: DeepSeek account out of credit for OpenCode runs (2026-12-03)**
-- [ ] PHASE 5 — Doctor workspace
-- [ ] PHASE 6 — Monitoring and reporting
+- [x] PHASE 4 — Patient management (2026-12-03, verified by parent: 122 tests/17 files, tsc clean; ran on aras/deepseek-v4.1-flash after the old deepseek credit blocker was resolved)
+- [x] PHASE 5 — Doctor workspace (merged a6ba8d6; parent-verified: 168 tests/23 files, tsc clean, merged build OK)
+- [x] PHASE 6 — Monitoring and reporting (same merge; verified together with F5)
 - [ ] PHASE 7 — SaaS management
 - [ ] PHASE 8 — Security and QA
 - [ ] PHASE 9 — Final delivery
