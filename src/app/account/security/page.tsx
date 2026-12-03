@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { MfaEnrollmentForm } from "@/components/auth/mfa-enrollment-form";
 import prisma from "@/lib/database";
@@ -12,6 +13,9 @@ import { logoutAction } from "@/modules/authentication/actions";
 export const metadata: Metadata = { title: "Security settings" };
 
 async function SecurityContent() {
+  // Prerender opt-out: requireAuth below validates the session against the
+  // clock, which Cache Components flags as an unstable value.
+  await connection();
   let auth;
   try {
     auth = await requireAuth();
