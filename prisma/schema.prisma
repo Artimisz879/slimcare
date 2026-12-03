@@ -1206,24 +1206,26 @@ model FormAnswer {
 // ---------------------------------------------------------------------------
 
 model Consultation {
-  id               String             @id @default(uuid()) @db.Uuid
-  clinicId         String             @map("clinic_id") @db.Uuid
-  patientId        String             @map("patient_id") @db.Uuid
-  doctorId         String             @map("doctor_id") @db.Uuid
-  appointmentId    String?            @map("appointment_id") @db.Uuid
-  status           ConsultationStatus @default(DRAFT)
-  consultationDate DateTime           @map("consultation_date") @db.Timestamptz(6)
-  clinicalNotes    String             @map("clinical_notes")
-  observations     String?
-  assessment       String?
-  plan             String?
-  followUpAt       DateTime?          @map("follow_up_at") @db.Timestamptz(6)
-  finalisedAt      DateTime?          @map("finalised_at") @db.Timestamptz(6)
-  amendedFromId    String?            @map("amended_from_id") @db.Uuid
-  version          Int                @default(1)
-  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  id                     String             @id @default(uuid()) @db.Uuid
+  clinicId               String             @map("clinic_id") @db.Uuid
+  patientId              String             @map("patient_id") @db.Uuid
+  doctorId               String             @map("doctor_id") @db.Uuid
+  appointmentId          String?            @map("appointment_id") @db.Uuid
+  status                 ConsultationStatus @default(DRAFT)
+  consultationDate       DateTime           @map("consultation_date") @db.Timestamptz(6)
+  clinicalNotes          String             @map("clinical_notes")
+  observations           String?
+  assessment             String?
+  plan                   String?
+  followUpAt             DateTime?          @map("follow_up_at") @db.Timestamptz(6)
+  followUpRecommendation String?            @map("follow_up_recommendation")
+  finalisedAt            DateTime?          @map("finalised_at") @db.Timestamptz(6)
+  amendedFromId          String?            @map("amended_from_id") @db.Uuid
+  amendmentReason        String?            @map("amendment_reason")
+  version                Int                @default(1)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt              DateTime?          @map("deleted_at") @db.Timestamptz(6)
 
   clinic               Clinic                @relation(fields: [clinicId], references: [id], onDelete: Restrict)
   patient              Patient               @relation(fields: [patientId, clinicId], references: [id, clinicId], onDelete: Restrict)
@@ -1239,6 +1241,7 @@ model Consultation {
   @@index([clinicId, patientId, consultationDate])
   @@index([clinicId, doctorId, consultationDate])
   @@index([appointmentId])
+  @@index([amendedFromId])
   @@map("consultations")
 }
 

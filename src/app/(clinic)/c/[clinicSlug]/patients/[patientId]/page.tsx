@@ -6,6 +6,7 @@ import { Permission } from "@/generated/prisma/enums";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { PageSkeleton } from "@/components/dashboard/page-skeleton";
 import { TenantAccessError } from "@/components/dashboard/tenant-access-error";
+import { ConsultationsTab } from "@/components/consultations/consultations-tab";
 import { ArchivePatientForm } from "@/components/patients/archive-patient-form";
 import {
   AddAllergyForm,
@@ -931,11 +932,7 @@ async function Content({
           />
         ) : null}
         {tab === "consultations" ? (
-          <EmptyPhase
-            phase="Phase 5"
-            title="Consultation workspace not built yet"
-            description="Consultation notes, assessments, treatment plans and amendment history arrive in Phase 5. Any consultation recorded in the database is still visible in the Overview tab."
-          />
+          <ConsultationsTab ctx={ctx} patientId={profile.id} />
         ) : null}
         {tab === "progress" ? (
           <EmptyPhase

@@ -242,4 +242,40 @@
 - Consultations, progress monitoring and documents remain Phase 5/6; their profile tabs are deliberate empty states, while Overview still reads any real consultation/measurement rows already present.
 - No browser click-through/E2E test was added this phase. Page rendering is covered by the production build; server behaviour is covered by real-database integration tests.
 
+---
+
+## PHASE 5 — Doctor workspace: consultations + amendment history (done 2026-12-03)
+
+### Delivered
+- Migration `20261204000000_phase5_consultations` (applied): adds `consultations.follow_up_recommendation`, `consultations.amendment_reason`, an index on `amended_from_id`, and trigger `consultations_finalised_immutable`. The trigger rejects any UPDATE of a non-draft consultation row with SQLSTATE `23514`; corrections must be written as a new revision row. Existing phase 0-4 migrations were not edited.
+- Consultations module `src/modules/consultations/`:
+  - Zod schemas for create/amend forms (date, notes, structured observations, assessment, plan, follow-up recommendation/date, mandatory amendment reason).
+  - Service records a finalised base consultation inside one transaction: `consultations` row (`status=FINALISED`, `version=1`, `finalised_at`), `clinical_observations` rows, one `clinical_assessments` row, one `treatment_plans` row and a `consultation.created` audit row. `consultationDate` defaults to the current moment when the date field is blank.
+  - Amendments load the revision chain, require the amending doctor to be the authoring doctor or the patient's active `PRIMARY_DOCTOR` assignment, then append a NEW row with `amended_from_id` pointing at the original root, `status=AMENDED`, incremented version and `amendment_reason`. Earlier clinical columns are never updated.
+  - Audit rows contain ids, version, observation count, amendment reason and changed section names only — no free-text notes, assessment or plan content.
+  - Clinic-wide and per-patient listing includes patient code/name, consultation date, doctor, status and version. Detail returns the full record plus every revision with doctor, timestamp, reason and changed sections. Cross-clinic patient/consultation ids return 404 and write a security event through `recordTenantViolation`.
+- UI:
+  - Patient profile Consultations tab now renders the real consultation history and, for doctors, a create form with read-only patient context (personal information, conditions, active allergies, current medications, latest submitted questionnaire answers, recent progress measurements).
+  - `/c/[clinicSlug]/consultations` now has the clinic-wide list with patient code/name + date + doctor, search, patient selector, create form with context, and `?view=<id>` read view with revision history and an amendment form when permitted. No new route files were added outside the file contract; the read view is a query parameter on the existing top-level page.
+  - UI uses existing `card`, `field-*` and `btn-*` tokens; no medical advice or diagnosis text is generated.
+- Permissions: only `DOCTOR` + `consultation:create` may create, only `DOCTOR` + `consultation:amend` plus authorship/doctor-of-record may amend, and nurses have no consultation read/write. Clinic owners/admins keep their phase-4 read-only consultation access per the existing role matrix.
+
+### Tests added
+- Integration `tests/integration/consultations.test.ts` (12 tests, real PostgreSQL, synthetic clinics only): doctor creates finalised base record with observations/assessment/plan/follow-up/audit; record appears in patient history, patient profile and clinic list; context loads personal info, conditions, allergies, medications, latest questionnaire answer and measurements; amendment appends v2 and leaves the v1 row and timestamp unchanged; read view returns who/when/what changed; direct SQL/Prisma UPDATE of a finalised row is rejected by the trigger; a second doctor cannot amend another doctor's record; the active doctor of record can amend; nurse create/amend/read denied with no row changes; cross-clinic patient id denied with security event; cross-clinic consultation read denied with security event and clinic lists stay scoped; create/amend audit rows present.
+- Unit `tests/unit/consultations/schemas.test.ts` (4 tests): required clinical fields, date validation, observation cap, patient uuid and meaningful amendment reason.
+
+### Verification (actual command output)
+- `npm test` → `Test Files 19 passed (19)`, `Tests 138 passed (138)`, duration 50.25s, exit 0.
+- `npx tsc --noEmit` → no output, exit 0.
+- `npm run lint` → no errors or warnings, exit 0.
+- `npm run build` → Next.js 16.5.0 compiled successfully in 34.2s, TypeScript finished in 31.9s, 29/29 static pages generated, exit 0. `/c/[clinicSlug]/consultations` remains a partial-render dynamic route; no new route files.
+- `npx prisma migrate status` → `7 migrations found`, `Database schema is up to date!`.
+
+### Notes / limitations
+- The amendment author rule follows the documented role matrix: clinic owners/admins are read-only for consultations (they do not hold `consultation:amend`). “Doctor of record” is implemented as an active `patient_assignments.assignment_type = PRIMARY_DOCTOR` row for the acting doctor.
+- The UI read view is served from the existing consultations route via `?view=<id>` because the strict file contract only allowed editing the top-level page; no nested consultation route was created.
+- Progress charts and measurement capture remain Phase 6. The consultation form only displays measurements already present.
+- The trigger blocks application-level UPDATEs on finalised/amended consultations but still permits row deletion for test/teardown maintenance. Retention deletion policy remains a later operational task.
+- Amendments never change `consultation_date`; a correction documents the same encounter. Version numbers are per revision chain rooted at the original consultation.
+
 
