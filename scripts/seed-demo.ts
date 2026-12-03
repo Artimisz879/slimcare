@@ -205,6 +205,15 @@ async function main() {
     password: PW,
   });
   if (!accA2.ok) throw new Error(`account pA2: ${accA2.message}`);
+  // Demo journey goals so the portal shows the bar and badge progress.
+  await prisma.patientLoginAccount.update({
+    where: { id: accA1.accountId },
+    data: { goalWeightKg: 88 },
+  });
+  await prisma.patientLoginAccount.update({
+    where: { id: accA2.accountId },
+    data: { goalWeightKg: 72 },
+  });
 
   const ctxA1 = portalCtx({
     accountId: accA1.accountId,

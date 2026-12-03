@@ -359,3 +359,63 @@
 - The portal shows the latest submitted intake answers read-only; there is no patient-initiated profile correction or appointment booking yet.
 - "Weekly weight trend" on the overview is the average per-patient delta between today and the latest weight on/before seven days ago where a baseline exists; patients without a baseline are excluded from the average.
 - No browser click-through/E2E was added; server behaviour is covered by real-database integration tests and page availability by the production build.
+
+---
+
+## PHASE 10b — Patient motivation UX + performance pass (done 2026-12-04)
+
+### Delivered (PART A — motivation layer)
+- Migration `20261206_phase10b-motivation` (applied): `patient_login_accounts.goal_weight_kg DECIMAL(5,2) NULL`. The intake form only stores free-text `goals`, so a numeric target belongs to the portal account, not the clinical record.
+- New pure helper module `src/modules/portal/motivation.ts` (unit-tested, no DB):
+  - `computeStreakDays` — distinct consecutive reported days; a run ending yesterday stays alive until today ends; a missed whole day resets it; duplicates count once.
+  - `computeWeeklyDelta` — latest weight in the last 7 days minus latest weight in the 7 days before; null unless both sides exist.
+  - `computeGoalProgress` — journey percent clamped 0–100, `X kg to go`, reached flag.
+  - `computeMilestones` — first report, -2 kg, -5 kg, -10 kg, 7-day streak, 30-day streak; each badge carries an honest remaining target; `buildMotivation` combines them.
+- Portal Today: flame streak card, goal journey bar (start → now → goal, “X kg to go”), this-week vs last-week card with arrow, milestone medal grid with next target, and the existing daily form.
+- Portal Profile: `PatientGoalForm` sets/updates/clears the goal through `setPatientGoal` + `patientGoalSchema`; the action is audited with field name and set/cleared state only (no value copied into the audit log).
+- Portal My progress: chart upgraded to a smooth teal area with gradient, per-point dots, month-grouped x-axis ticks (full date in tooltip), milestone markers at -2/-5/-10 kg, and a CSS-only empty-state illustration with motivating copy. Milestones are computed from recorded weights only.
+- Celebration: `PatientDailyUpdateForm` compares the submitted value with the latest earlier weight. Only a lower value renders an 18-piece CSS confetti burst (~1s, keyframes) plus a “Down X kg from last time” line; gains/equal show “Logged. Every week counts.” `prefers-reduced-motion: reduce` hides the animation entirely. No confetti library or new dependency.
+- Doctor encouragement echo: `getPortalClinicInfo` now also reads the latest FINALISED/AMENDED consultation `followUpRecommendation` (existing field only, no messaging system). Today and My clinic render a “From your doctor” quote with doctor name/date and a “contact the clinic for new symptoms” safety line. No diagnosis copy was added.
+- Demo seed: Ahmad/Siti portal accounts now receive demo goal weights (88 kg / 72 kg) when the seed is run from scratch.
+
+### Delivered (PART B — performance)
+- `scripts/perf-check.mjs`: production-only fetch harness, 3 runs per route, creates short-lived staff/patient sessions directly in PostgreSQL (no token output), warms each route once, prints TTFB samples/median/p-max plus full-body max.
+- `loadTenantContext` is wrapped in React `cache()` so the clinic layout and page share one session + clinic + membership + permission resolution per request. This is per-request only; authorization is still re-evaluated on every navigation, so session revocation, membership suspension, role changes and permission edits take effect immediately. It is deliberately NOT `unstable_cache`, which would risk cross-request authz reuse.
+- Portal loading is tab-scoped and de-duplicated: the progress rows are fetched once and the dashboard/journey/streak/weekly cards are derived from that same list. Today no longer loads the intake-answer join; My progress no longer loads clinic/appointment/doctor lookups. My progress is now a single progress query.
+- Daily hub remains a fixed 3-query aggregate (roster, grouped max report, recent window). An integration test wraps the Prisma delegate and asserts exactly 3 queries regardless of patient count.
+- Added `loading.tsx` skeletons for `/portal` and `/c/[clinicSlug]/daily` so navigation paints structure immediately while the streamed data resolves.
+- No N+1 was found in the patients directory (one paginated query with a `take: 1` consultation include) or the overview (parallel counts, not per-row queries). No new runtime dependency was needed.
+
+### Performance (real `next start` on port 3100, same machine)
+Baseline was taken before code changes; “after” is the warm second run after the final build. Full body max is the number closest to perceived page completion; TTFB is dominated by the partial-prerender shell.
+
+| Route | Baseline TTFB p-max | After TTFB p-max | Baseline body max | After body max |
+|---|---:|---:|---:|---:|
+| `/login` | 7 ms | 7 ms | 36 ms | 31 ms |
+| `/c/halo-wellness` | 6 ms | 5 ms | 68 ms | 56 ms |
+| `/c/halo-wellness/daily` | 6 ms | 6 ms | 54 ms | 44 ms |
+| `/c/halo-wellness/patients` | 5 ms | 5 ms | 50 ms | 46 ms |
+| `/portal` | 6 ms | 4 ms | 55 ms | 46 ms |
+| `/portal/login` | 5 ms | 4 ms | 31 ms | 16 ms |
+
+All measured routes are below the 400 ms p-max target. Perf script: `node scripts/perf-check.mjs` against `npm run start -- -p 3100`.
+
+### Tests added
+- Unit `tests/unit/portal/motivation.test.ts` (19): streak consecutive/gap/yesterday-only/duplicates, weekly delta boundaries/no-data/one-side/old rows, goal percent 0/50/100 clamps/no-goal/non-loss goal, milestone exact thresholds and remaining copy, combined motivation, day arithmetic.
+- Integration `tests/integration/patient-portal.test.ts` extended (now 10): goal set/audit/clear (audit does not contain the value), plus the daily-hub ≤3-query budget assertion using a real-query-counting Prisma proxy.
+
+### Verification (actual command output)
+- `npm test` → `Test Files 26 passed (26)`, `Tests 202 passed (202)`, exit 0.
+- `npx tsc --noEmit` → no output, exit 0.
+- `npm run lint` → no errors/warnings, exit 0.
+- `npm run build` → Next.js 16.5.0 compiled successfully, `BUILD_EXIT=0`, all routes generated.
+- `npx prisma migrate deploy` → 10 migrations found, `20261206_phase10b-motivation` applied, schema up to date.
+- `node scripts/perf-check.mjs` (twice) → all routes <400 ms p-max, table above.
+
+### Notes / limitations
+- Weekly delta is latest-this-week minus latest-last-week, not an average; with sparse rows it intentionally stays null rather than guessing.
+- The streak is based on calendar days with any recorded progress row, including clinic entries, because those are the patient's own record days.
+- Goal weight is a patient-owned tracking preference and is labelled as not medical advice. No clinical target, diagnosis or alert is generated from it.
+- The “From your doctor” card is a read-only echo of the latest consultation follow-up text; there is still no patient↔clinic messaging system.
+- Charts remain client-side Recharts (already a dependency). The new gradient/markers/empty state use existing Recharts and CSS only.
+- The perf numbers are local, small-dataset measurements; they prove the harness and the fixed query budgets, not production latency under WAN/database load.

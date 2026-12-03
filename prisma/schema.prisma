@@ -814,6 +814,9 @@ model PatientLoginAccount {
   phoneNormalized  String               @map("phone_normalized")
   email            String?
   passwordHash     String               @map("password_hash")
+  /// Optional journey goal set by the patient in the portal. Nullable: older
+  /// accounts have no goal until they set one.
+  goalWeightKg     Decimal?             @map("goal_weight_kg") @db.Decimal(5, 2)
   status           PatientAccountStatus @default(ACTIVE)
   failedLoginCount Int                  @default(0) @map("failed_login_count")
   lockedUntil      DateTime?            @map("locked_until") @db.Timestamptz(6)

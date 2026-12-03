@@ -111,6 +111,15 @@ export const patientDailyUpdateSchema = z.object({
   note: optionalText,
 });
 
+/**
+ * Goal weight is a personal tracking target. Blank input is only valid with
+ * the explicit "clear" intent so an empty form cannot silently wipe a goal.
+ */
+export const patientGoalSchema = z.object({
+  goalWeight: optionalDecimal,
+  intent: z.enum(["set", "clear"]).default("set"),
+});
+
 export type PatientLoginInput = z.infer<typeof patientLoginSchema>;
 export type PatientAccountCreateInput = z.infer<typeof patientAccountCreateSchema>;
 export type PatientDailyUpdateInput = z.infer<typeof patientDailyUpdateSchema>;

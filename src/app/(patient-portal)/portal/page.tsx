@@ -2,14 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Award,
   Building2,
   ChevronRight,
+  Flame,
   LogOut,
+  Quote,
+  Target,
   TrendingUp,
   User as UserIcon,
   Weight,
 } from "lucide-react";
 import { PatientDailyUpdateForm } from "@/components/portal/patient-daily-update-form";
+import { PatientGoalForm } from "@/components/portal/patient-goal-form";
 import { PatientPasswordForm } from "@/components/portal/patient-password-form";
 import { ProgressCharts } from "@/components/progress/progress-charts";
 import { QUIET_STREAK_LABELS } from "@/modules/portal/daily";
@@ -102,20 +109,314 @@ function formatAnswer(value: unknown, options: unknown): string {
   return lookup.find((option) => option.value === String(value))?.label ?? String(value);
 }
 
-function ChangeValue({ value }: { value: number | null }) {
-  if (value === null) {
-    return <span className="text-slate-400">—</span>;
-  }
-  const down = value < 0;
+function WeeklyDeltaCard({
+  deltaKg,
+  thisWeekKg,
+  lastWeekKg,
+}: {
+  deltaKg: number | null;
+  thisWeekKg: number | null;
+  lastWeekKg: number | null;
+}) {
+  const down = deltaKg !== null && deltaKg < 0;
+  const up = deltaKg !== null && deltaKg > 0;
+  const Arrow = down ? ArrowDownRight : ArrowUpRight;
   return (
-    <span
-      className={
-        down ? "font-semibold text-emerald-700" : "font-semibold text-slate-900"
-      }
-    >
-      {value > 0 ? "+" : ""}
-      {value.toFixed(2)} kg
-    </span>
+    <section className="card p-4">
+      <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+        This week
+      </p>
+      {deltaKg === null ? (
+        <>
+          <p className="mt-1 text-sm font-semibold text-slate-900">
+            Not enough weeks yet
+          </p>
+          <p className="mt-0.5 text-[10px] leading-4 text-slate-500">
+            Keep logging. A full week on both sides makes this honest.
+          </p>
+        </>
+      ) : (
+        <>
+          <p
+            className={`mt-1 flex items-baseline gap-1 text-lg font-semibold ${
+              down ? "text-emerald-700" : up ? "text-slate-900" : "text-slate-700"
+            }`}
+          >
+            <Arrow className="h-4 w-4" aria-hidden="true" />
+            {deltaKg > 0 ? "+" : ""}
+            {deltaKg.toFixed(2)} kg
+          </p>
+          <p className="mt-0.5 text-[10px] leading-4 text-slate-500">
+            vs last week
+            {thisWeekKg !== null && lastWeekKg !== null
+              ? ` · ${thisWeekKg.toFixed(1)} vs ${lastWeekKg.toFixed(1)} kg`
+              : ""}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function StreakCard({ streakDays }: { streakDays: number }) {
+  return (
+    <section className="card relative overflow-hidden p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+            Streak
+          </p>
+          <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+            {streakDays}
+            <span className="ml-1 text-sm font-medium text-slate-500">
+              day{streakDays === 1 ? "" : "s"}
+            </span>
+          </p>
+          <p className="mt-0.5 text-[10px] leading-4 text-slate-500">
+            {streakDays > 0
+              ? "Consecutive days reported. Keep it gentle."
+              : "A fresh start today. No guilt, just one check-in."}
+          </p>
+        </div>
+        <span
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+            streakDays > 0
+              ? "bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm"
+              : "bg-slate-100 text-slate-400"
+          }`}
+          aria-hidden="true"
+        >
+          <Flame
+            className="h-5 w-5"
+            fill={streakDays > 0 ? "currentColor" : "none"}
+          />
+        </span>
+      </div>
+    </section>
+  );
+}
+
+function JourneyCard({
+  goal,
+  hasGoal,
+}: {
+  goal: {
+    startWeightKg: number | null;
+    currentWeightKg: number | null;
+    goalWeightKg: number | null;
+    percent: number;
+    toGoalKg: number | null;
+    reached: boolean;
+  };
+  hasGoal: boolean;
+}) {
+  if (!hasGoal || goal.goalWeightKg === null) {
+    return (
+      <section className="card p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+            <Target className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Set your journey goal
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-slate-500">
+              Add a personal goal weight in Profile and this bar will show how
+              far you have come from your first recorded weight.
+            </p>
+            <Link
+              href="/portal?tab=profile"
+              className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-700"
+            >
+              Set a goal <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-semibold tracking-wide text-brand-700 uppercase">
+            Your journey
+          </p>
+          <h2 className="mt-1 text-sm font-semibold text-slate-900">
+            {goal.reached
+              ? "Goal reached — keep it steady"
+              : goal.toGoalKg !== null
+                ? `${goal.toGoalKg.toFixed(1)} kg to go`
+                : "Building your journey"}
+          </h2>
+        </div>
+        <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-semibold text-brand-700">
+          {goal.percent}%
+        </span>
+      </div>
+
+      <div className="mt-4">
+        <div className="relative h-3 rounded-full bg-slate-100">
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-[width] duration-700"
+            style={{ width: `${goal.percent}%` }}
+          />
+          <span
+            className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand-700 shadow"
+            style={{ left: `${goal.percent}%` }}
+            aria-hidden="true"
+          />
+        </div>
+        <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+          <span>
+            Start{" "}
+            <span className="font-semibold text-slate-700">
+              {goal.startWeightKg === null ? "—" : `${goal.startWeightKg} kg`}
+            </span>
+          </span>
+          <span>
+            Now{" "}
+            <span className="font-semibold text-slate-900">
+              {goal.currentWeightKg === null
+                ? "—"
+                : `${goal.currentWeightKg} kg`}
+            </span>
+          </span>
+          <span>
+            Goal{" "}
+            <span className="font-semibold text-brand-700">
+              {goal.goalWeightKg} kg
+            </span>
+          </span>
+        </div>
+      </div>
+      <p className="mt-3 text-[11px] leading-5 text-slate-500">
+        The bar is just your own numbers from your first recorded weight to your
+        goal. It is not a treatment target or medical advice.
+      </p>
+    </section>
+  );
+}
+
+function MilestoneBadges({
+  milestones,
+  nextMilestone,
+}: {
+  milestones: Array<{
+    key: string;
+    label: string;
+    earned: boolean;
+    remainingLabel: string;
+  }>;
+  nextMilestone: {
+    key: string;
+    label: string;
+    remainingLabel: string;
+  } | null;
+}) {
+  return (
+    <section className="card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Milestones</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Filled medals are earned. The next target is always shown from your
+            own records.
+          </p>
+        </div>
+        {nextMilestone ? (
+          <p className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+            Next: {nextMilestone.remainingLabel}
+          </p>
+        ) : null}
+      </div>
+      <ul className="mt-4 grid grid-cols-3 gap-2">
+        {milestones.map((milestone) => {
+          const isStreak = milestone.key.startsWith("streak");
+          const Icon = isStreak ? Flame : Award;
+          return (
+            <li
+              key={milestone.key}
+              className={`rounded-xl border px-2 py-3 text-center ${
+                milestone.earned
+                  ? "border-brand-200 bg-brand-50/70"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <span
+                className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full ${
+                  milestone.earned
+                    ? "bg-brand-600 text-white shadow-sm"
+                    : "bg-slate-100 text-slate-400"
+                }`}
+                aria-hidden="true"
+              >
+                <Icon
+                  className="h-4 w-4"
+                  fill={milestone.earned ? "currentColor" : "none"}
+                />
+              </span>
+              <p
+                className={`mt-2 text-[11px] font-semibold ${
+                  milestone.earned ? "text-brand-900" : "text-slate-700"
+                }`}
+              >
+                {milestone.label}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-4 text-slate-500">
+                {milestone.earned ? "Earned" : milestone.remainingLabel}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function DoctorNoteCard({
+  note,
+  timezone,
+  compact = false,
+}: {
+  note: {
+    text: string;
+    doctorName: string;
+    consultationDate: Date;
+  };
+  timezone: string;
+  compact?: boolean;
+}) {
+  return (
+    <section className="card border-brand-100 bg-gradient-to-br from-brand-50/80 to-white p-5">
+      <div className="flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
+          <Quote className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold tracking-wide text-brand-700 uppercase">
+            From your doctor
+          </p>
+          <blockquote
+            className={`mt-1 text-slate-900 ${
+              compact ? "text-xs leading-5" : "text-sm leading-6"
+            }`}
+          >
+            “{note.text}”
+          </blockquote>
+          <p className="mt-2 text-[11px] text-slate-500">
+            {note.doctorName} ·{" "}
+            {formatDate(note.consultationDate, timezone)}
+          </p>
+          <p className="mt-1 text-[10px] leading-4 text-slate-400">
+            This is the latest note already saved in your consultation record.
+            For new symptoms, contact the clinic directly.
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -178,16 +479,41 @@ async function PortalContent({
   const auth = await loadPatientPageContext();
   const ctx = portalContextFromAuth(auth);
 
-  const [dashboard, measurements, clinic, profile] = await Promise.all([
-    getPortalDashboard(ctx),
+  // Tab-scoped loading. The progress query is shared, then the dashboard and
+  // every Today card are derived from that same ascending list. The intake
+  // answer join and clinic/appointment lookups are only loaded by the tabs that
+  // actually render them, so My progress is a single query and Today does not
+  // pay for the Profile tab.
+  const needsClinic = tab === "today" || tab === "clinic";
+  const [measurements, clinic, profile] = await Promise.all([
     getPortalMeasurements(ctx),
-    getPortalClinicInfo(ctx),
-    getPortalProfile(ctx),
+    needsClinic ? getPortalClinicInfo(ctx) : Promise.resolve(null),
+    tab === "profile" ? getPortalProfile(ctx) : Promise.resolve(null),
   ]);
+  const dashboard = await getPortalDashboard(ctx, new Date(), measurements);
+  const motivation = dashboard.motivation;
+  const goalWeightKg = profile?.goalWeightKg ?? ctx.goalWeightKg ?? null;
 
   const today = dashboard.today;
   const fallback = today ?? dashboard.lastMeasurement;
   const hasPatientToday = today?.source === "PATIENT_SELF";
+
+  // Compare against the latest weight before today's patient row (or against
+  // today's staff row when the patient is adding their first self row).
+  const todayIndex = today
+    ? measurements.findIndex((row) => row.id === today.id)
+    : measurements.length;
+  const compareStartIndex = hasPatientToday
+    ? todayIndex
+    : measurements.length;
+  let compareWeightKg: number | null = null;
+  for (let index = compareStartIndex - 1; index >= 0; index -= 1) {
+    const weight = measurements[index]?.weightKg;
+    if (weight !== null && weight !== undefined) {
+      compareWeightKg = weight;
+      break;
+    }
+  }
 
   const defaults = {
     weight: fallback?.weightKg !== null && fallback?.weightKg !== undefined
@@ -265,12 +591,12 @@ async function PortalContent({
       <div className="mt-5 space-y-5">
         {tab === "today" ? (
           <>
-            <div className="grid grid-cols-3 gap-2">
-              <section className="card p-3">
+            <div className="grid grid-cols-2 gap-2">
+              <section className="card p-4">
                 <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
                   Today
                 </p>
-                <p className="mt-1 text-lg font-semibold text-slate-900">
+                <p className="mt-1 text-xl font-semibold text-slate-900">
                   {today?.weightKg !== undefined && today?.weightKg !== null
                     ? `${today.weightKg} kg`
                     : "Not yet"}
@@ -283,18 +609,13 @@ async function PortalContent({
                       : "Add yours below"}
                 </p>
               </section>
-              <section className="card p-3">
-                <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
-                  Weekly change
-                </p>
-                <p className="mt-1 text-lg">
-                  <ChangeValue value={dashboard.weeklyChangeKg} />
-                </p>
-                <p className="mt-0.5 text-[10px] text-slate-500">
-                  First to latest
-                </p>
-              </section>
-              <section className="card p-3">
+              <WeeklyDeltaCard
+                deltaKg={motivation.weekly.deltaKg}
+                thisWeekKg={motivation.weekly.thisWeekWeightKg}
+                lastWeekKg={motivation.weekly.lastWeekWeightKg}
+              />
+              <StreakCard streakDays={motivation.streakDays} />
+              <section className="card p-4">
                 <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
                   Last report
                 </p>
@@ -312,7 +633,22 @@ async function PortalContent({
               </section>
             </div>
 
-            <PatientDailyUpdateForm defaults={defaults} hasToday={hasPatientToday} />
+            <JourneyCard goal={motivation.goal} hasGoal={goalWeightKg !== null} />
+
+            <PatientDailyUpdateForm
+              defaults={defaults}
+              hasToday={hasPatientToday}
+              compareWeightKg={compareWeightKg}
+            />
+
+            {clinic?.doctorNote ? (
+              <DoctorNoteCard note={clinic.doctorNote} timezone={ctx.clinicTimezone} />
+            ) : null}
+
+            <MilestoneBadges
+              milestones={motivation.milestones}
+              nextMilestone={motivation.nextMilestone}
+            />
 
             <section className="card p-5">
               <div className="flex items-center justify-between gap-3">
@@ -391,7 +727,7 @@ async function PortalContent({
           </>
         ) : null}
 
-        {tab === "clinic" ? (
+        {tab === "clinic" && clinic ? (
           <>
             <section className="card p-5">
               <p className="text-xs font-semibold tracking-wide text-brand-700 uppercase">
@@ -430,11 +766,20 @@ async function PortalContent({
                 clinical question. The portal is for your daily tracking only.
               </p>
             </section>
+            {clinic.doctorNote ? (
+              <DoctorNoteCard
+                note={clinic.doctorNote}
+                timezone={ctx.clinicTimezone}
+                compact
+              />
+            ) : null}
           </>
         ) : null}
 
-        {tab === "profile" ? (
+        {tab === "profile" && profile ? (
           <>
+            <PatientGoalForm goalWeightKg={profile.goalWeightKg} />
+
             <section className="card p-5">
               <h2 className="text-sm font-semibold text-slate-900">
                 My registration answers

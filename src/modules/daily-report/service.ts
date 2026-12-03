@@ -83,9 +83,19 @@ const STATUS_ORDER: Record<QuietStreakStatus, number> = {
   reported_today: 3,
 };
 
+/**
+ * The small slice of Prisma this service needs. Injectable so an integration
+ * test can wrap it and assert a fixed query budget without mocking the data.
+ */
+export type DailyReportDb = Pick<
+  typeof prisma,
+  "patientLoginAccount" | "progressRecord"
+>;
+
 export async function getDailyReportHub(
   ctx: TenantContext,
   now: Date = new Date(),
+  db: DailyReportDb = prisma,
 ): Promise<DailyReportHub> {
   requirePermission(ctx, Permission.PATIENT_READ);
 
@@ -94,7 +104,7 @@ export async function getDailyReportHub(
   const recentSince = new Date(todayBounds.start.getTime() - 21 * DAY_MS);
   const lastWeekCutoff = new Date(todayBounds.start.getTime() - 7 * DAY_MS);
 
-  const accounts = await prisma.patientLoginAccount.findMany({
+  const accounts = await db.patientLoginAccount.findMany({
     where: {
       clinicId: ctx.clinicId,
       status: "ACTIVE",
@@ -122,7 +132,7 @@ export async function getDailyReportHub(
   }
 
   const [lastReports, recentRows] = await Promise.all([
-    prisma.progressRecord.groupBy({
+    db.progressRecord.groupBy({
       by: ["patientId"],
       where: {
         clinicId: ctx.clinicId,
@@ -132,7 +142,7 @@ export async function getDailyReportHub(
       },
       _max: { measuredAt: true },
     }),
-    prisma.progressRecord.findMany({
+    db.progressRecord.findMany({
       where: {
         clinicId: ctx.clinicId,
         patientId: { in: patientIds },

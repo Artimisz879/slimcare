@@ -19,6 +19,7 @@ import type { PortalFormState } from "./form-state";
 import {
   patientAccountCreateSchema,
   patientDailyUpdateSchema,
+  patientGoalSchema,
   patientLoginSchema,
   patientPasswordChangeSchema,
 } from "./schemas";
@@ -28,6 +29,7 @@ import {
   loginPatient,
   portalContextFromAuth,
   recordPatientDailyUpdate,
+  setPatientGoal,
 } from "./service";
 
 function formValue(formData: FormData, key: string): string {
@@ -192,6 +194,56 @@ export async function submitPatientDailyUpdateAction(
       message: saved.created
         ? "Today's update has been saved."
         : "Today's update has been refreshed. Only one update is kept per day.",
+    };
+  } catch (error) {
+    return failureMessage(error);
+  }
+}
+
+export async function setPatientGoalAction(
+  _previous: PortalFormState,
+  formData: FormData,
+): Promise<PortalFormState> {
+  const parsed = patientGoalSchema.safeParse({
+    goalWeight: formValue(formData, "goalWeight"),
+    intent: formValue(formData, "intent") || "set",
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Enter a goal weight between 1 and 400 kg.",
+    };
+  }
+  if (parsed.data.intent === "set" && parsed.data.goalWeight === undefined) {
+    return {
+      status: "error",
+      message: "Enter a goal weight in kilograms, or use clear.",
+      fieldErrors: { goalWeight: "Enter your goal weight in kg." },
+    };
+  }
+
+  try {
+    const auth = await requirePatient();
+    const ctx = portalContextFromAuth(auth);
+    const result = await setPatientGoal(
+      ctx,
+      parsed.data.intent === "clear" ? null : (parsed.data.goalWeight ?? null),
+    );
+    if (!result.ok) {
+      return {
+        status: "error",
+        message: result.message,
+        fieldErrors: { goalWeight: result.message },
+      };
+    }
+    revalidatePath("/portal");
+    return {
+      status: "success",
+      message:
+        result.goalWeightKg === null
+          ? "Goal cleared. Your journey bar will stay hidden until you set a new one."
+          : "Goal saved. Your journey bar now shows how far you have come.",
     };
   } catch (error) {
     return failureMessage(error);

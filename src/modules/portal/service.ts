@@ -28,6 +28,10 @@ import {
   planDailyMerge,
   type QuietStreakStatus,
 } from "./daily";
+import {
+  buildMotivation,
+  type PortalMotivation,
+} from "./motivation";
 import type {
   PatientDailyUpdateInput,
   PatientLoginInput,
@@ -57,6 +61,8 @@ export interface PortalContext {
   patientName: string;
   patientCode: string;
   phone: string;
+  /** Patient-owned journey goal. Null until set in the portal. */
+  goalWeightKg?: number | null;
 }
 
 export interface PortalMeasurement {
@@ -77,7 +83,9 @@ export interface PortalDashboard {
   lastMeasurement: PortalMeasurement | null;
   recent: PortalMeasurement[];
   quietStatus: QuietStreakStatus;
+  /** Kept for older callers: same value as motivation.weekly.deltaKg. */
   weeklyChangeKg: number | null;
+  motivation: PortalMotivation;
 }
 
 export interface PortalClinicInfo {
@@ -87,6 +95,12 @@ export interface PortalClinicInfo {
   doctorName: string | null;
   nextFollowUpAt: Date | null;
   nextFollowUpSource: "consultation" | "appointment" | null;
+  /** Latest existing consultation follow-up text. No new messaging system. */
+  doctorNote: {
+    text: string;
+    doctorName: string;
+    consultationDate: Date;
+  } | null;
 }
 
 export interface PortalIntakeAnswer {
@@ -102,6 +116,7 @@ export interface PortalProfile {
   phone: string | null;
   email: string | null;
   clinicName: string;
+  goalWeightKg: number | null;
   intake: {
     formName: string;
     versionNo: number;
@@ -144,6 +159,9 @@ export function portalContextFromAuth(auth: {
     patientName: auth.patient.fullName,
     patientCode: auth.patient.patientCode,
     phone: auth.account.phone,
+    goalWeightKg: decimalToNumber(
+      (auth.account as { goalWeightKg?: unknown }).goalWeightKg,
+    ),
   };
 }
 
@@ -729,6 +747,61 @@ export async function changePatientPassword(
   return { ok: true };
 }
 
+/**
+ * Set or clear the patient-owned goal weight. This is a personal tracking
+ * preference, not a clinical prescription, and is scoped by the session
+ * account/patient/clinic triple.
+ */
+export async function setPatientGoal(
+  ctx: PortalContext,
+  goalWeightKg: number | null,
+  options: { ipHash?: string | null; userAgentHash?: string | null } = {},
+): Promise<{ ok: true; goalWeightKg: number | null } | { ok: false; message: string }> {
+  if (
+    goalWeightKg !== null &&
+    (!Number.isFinite(goalWeightKg) || goalWeightKg <= 0 || goalWeightKg > 400)
+  ) {
+    return { ok: false, message: "Enter a goal weight between 1 and 400 kg." };
+  }
+  const value = goalWeightKg === null ? null : Math.round(goalWeightKg * 100) / 100;
+
+  const account = await prisma.patientLoginAccount.findFirst({
+    where: {
+      id: ctx.accountId,
+      patientId: ctx.patientId,
+      clinicId: ctx.clinicId,
+    },
+    select: { id: true },
+  });
+  if (!account) {
+    return { ok: false, message: "Account not found." };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.patientLoginAccount.update({
+      where: { id: account.id },
+      data: { goalWeightKg: value },
+    });
+    await tx.auditLog.create({
+      data: {
+        clinicId: ctx.clinicId,
+        actorPatientAccountId: account.id,
+        action: "patient.account.goal_changed",
+        entityType: "patient_login_account",
+        entityId: account.id,
+        patientId: ctx.patientId,
+        summary: "Patient updated their personal goal weight",
+        // Record the action and field name, not the value itself.
+        changes: { field: "goal_weight_kg", state: value === null ? "cleared" : "set" },
+        ipHash: options.ipHash ?? null,
+        userAgentHash: options.userAgentHash ?? null,
+      },
+    });
+  });
+
+  return { ok: true, goalWeightKg: value };
+}
+
 // ---------------------------------------------------------------------------
 // Daily self-service update
 // ---------------------------------------------------------------------------
@@ -988,38 +1061,30 @@ export async function getPortalMeasurements(
   return rows.map(mapMeasurement);
 }
 
+/**
+ * Dashboard summary. Accepts an already-loaded measurement list so the portal
+ * page can fetch progress exactly once per request and derive every card from
+ * that single result (no duplicate server-side query for the same rows).
+ */
 export async function getPortalDashboard(
   ctx: PortalContext,
   now: Date = new Date(),
+  alreadyLoaded?: PortalMeasurement[],
 ): Promise<PortalDashboard> {
   const dateOnly = clinicDateOnly(now, ctx.clinicTimezone);
   const bounds = dayBoundsUtc(dateOnly);
 
-  const [todayRow, rows] = await Promise.all([
-    prisma.progressRecord.findFirst({
-      where: {
-        clinicId: ctx.clinicId,
-        patientId: ctx.patientId,
-        deletedAt: null,
-        measuredAt: { gte: bounds.start, lt: bounds.end },
-      },
-      orderBy: { createdAt: "desc" },
-      include: { recordedBy: { select: { fullName: true } } },
-    }),
-    prisma.progressRecord.findMany({
-      where: {
-        clinicId: ctx.clinicId,
-        patientId: ctx.patientId,
-        deletedAt: null,
-      },
-      orderBy: [{ measuredAt: "desc" }, { createdAt: "desc" }],
-      take: 30,
-      include: { recordedBy: { select: { fullName: true } } },
-    }),
-  ]);
+  // Ascending by measuredAt then createdAt, matching getPortalMeasurements.
+  const ascending = alreadyLoaded ?? (await getPortalMeasurements(ctx));
+  const measurements = ascending.slice(Math.max(0, ascending.length - 30)).reverse();
+  const lastMeasurement = ascending[ascending.length - 1] ?? null;
 
-  const measurements = rows.map(mapMeasurement);
-  const lastMeasurement = measurements[0] ?? null;
+  const todayRows = ascending.filter(
+    (row) =>
+      row.measuredAt.getTime() >= bounds.start.getTime() &&
+      row.measuredAt.getTime() < bounds.end.getTime(),
+  );
+  const todayRow = todayRows[todayRows.length - 1] ?? null;
   const lastDate = lastMeasurement
     ? clinicDateOnly(lastMeasurement.measuredAt, ctx.clinicTimezone)
     : null;
@@ -1033,29 +1098,24 @@ export async function getPortalDashboard(
       )
     : null;
 
-  const weekStart = new Date(
-    dayStartUtc(dateOnly).getTime() - 7 * 24 * 60 * 60 * 1000,
+  const motivation = buildMotivation(
+    ascending.map((row) => ({
+      dateOnly: clinicDateOnly(row.measuredAt, ctx.clinicTimezone),
+      weightKg: row.weightKg,
+    })),
+    {
+      todayDateOnly: dateOnly,
+      goalWeightKg: ctx.goalWeightKg ?? null,
+    },
   );
-  const weekWeights = [...measurements]
-    .reverse()
-    .filter(
-      (row) => row.weightKg !== null && row.measuredAt.getTime() >= weekStart.getTime(),
-    );
-  const weeklyChangeKg =
-    weekWeights.length >= 2
-      ? Math.round(
-          ((weekWeights[weekWeights.length - 1].weightKg ?? 0) -
-            (weekWeights[0].weightKg ?? 0)) *
-            100,
-        ) / 100
-      : null;
 
   return {
-    today: todayRow ? mapMeasurement(todayRow) : null,
+    today: todayRow,
     lastMeasurement,
     recent: measurements,
     quietStatus: classifyQuietStreak(daysSince),
-    weeklyChangeKg,
+    weeklyChangeKg: motivation.weekly.deltaKg,
+    motivation,
   };
 }
 
@@ -1063,8 +1123,13 @@ export async function getPortalClinicInfo(
   ctx: PortalContext,
   now: Date = new Date(),
 ): Promise<PortalClinicInfo> {
-  const [consultation, appointment, primaryDoctor, doctorMembership] =
-    await Promise.all([
+  const [
+    consultation,
+    appointment,
+    primaryDoctor,
+    doctorMembership,
+    latestNote,
+  ] = await Promise.all([
       prisma.consultation.findFirst({
         where: {
           clinicId: ctx.clinicId,
@@ -1108,6 +1173,21 @@ export async function getPortalClinicInfo(
         orderBy: { createdAt: "asc" },
         select: { user: { select: { fullName: true } } },
       }),
+      prisma.consultation.findFirst({
+        where: {
+          clinicId: ctx.clinicId,
+          patientId: ctx.patientId,
+          deletedAt: null,
+          status: { in: ["FINALISED", "AMENDED"] },
+          followUpRecommendation: { not: null },
+        },
+        orderBy: { consultationDate: "desc" },
+        select: {
+          followUpRecommendation: true,
+          consultationDate: true,
+          doctor: { select: { fullName: true } },
+        },
+      }),
     ]);
 
   const nextFollowUpAt = consultation?.followUpAt ?? appointment?.scheduledStart ?? null;
@@ -1123,6 +1203,7 @@ export async function getPortalClinicInfo(
     doctorMembership?.user.fullName ??
     null;
 
+  const noteText = latestNote?.followUpRecommendation?.trim();
   return {
     clinicName: ctx.clinicName,
     clinicSlug: ctx.clinicSlug,
@@ -1130,6 +1211,14 @@ export async function getPortalClinicInfo(
     doctorName,
     nextFollowUpAt,
     nextFollowUpSource,
+    doctorNote:
+      latestNote && noteText
+        ? {
+            text: noteText,
+            doctorName: latestNote.doctor.fullName,
+            consultationDate: latestNote.consultationDate,
+          }
+        : null,
   };
 }
 
@@ -1192,6 +1281,7 @@ export async function getPortalProfile(
     phone: patient.phone,
     email: patient.email,
     clinicName: ctx.clinicName,
+    goalWeightKg: ctx.goalWeightKg ?? null,
     intake: submission
       ? {
           formName: submission.form.name,

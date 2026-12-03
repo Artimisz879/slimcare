@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { submitPatientDailyUpdateAction } from "@/modules/portal/actions";
 import { initialPortalFormState } from "@/modules/portal/form-state";
 
@@ -15,18 +15,37 @@ export interface PatientDailyDefaults {
 export function PatientDailyUpdateForm({
   defaults,
   hasToday,
+  compareWeightKg,
 }: {
   defaults: PatientDailyDefaults;
   hasToday: boolean;
+  /** Latest earlier weight. Celebration only when the new value is lower. */
+  compareWeightKg: number | null;
 }) {
   const [state, formAction, pending] = useActionState(
     submitPatientDailyUpdateAction,
     initialPortalFormState,
   );
+  const [submittedWeight, setSubmittedWeight] = useState<number | null>(null);
+  const [submitCount, setSubmitCount] = useState(0);
   const errors = state.fieldErrors ?? {};
 
+  const improved =
+    submittedWeight !== null &&
+    compareWeightKg !== null &&
+    submittedWeight < compareWeightKg;
+  const lostKg =
+    improved && submittedWeight !== null && compareWeightKg !== null
+      ? Math.round((compareWeightKg - submittedWeight) * 100) / 100
+      : null;
+
+  // The burst renders only after a successful lower-weight submit. CSS runs it
+  // once per key; `pending` hides it while the next request is in flight, so a
+  // new key restarts the animation only when that submit also succeeds.
+  const celebrate = !pending && state.status === "success" && improved;
+
   return (
-    <section className="card overflow-hidden">
+    <section className="card relative overflow-hidden">
       <div className="bg-brand-700 px-5 py-5 text-white">
         <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
           {hasToday ? "Today is already recorded" : "Today's check-in"}
@@ -41,15 +60,63 @@ export function PatientDailyUpdateForm({
         </p>
       </div>
 
-      <form action={formAction} className="space-y-4 p-5" noValidate>
-        {state.status !== "idle" && state.message ? (
+      {celebrate ? (
+        <div
+          key={submitCount}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+        >
+          {Array.from({ length: 18 }).map((_, index) => (
+            <span
+              key={`${submitCount}-${index}`}
+              className="confetti-piece"
+              style={{
+                left: `${6 + ((index * 37) % 88)}%`,
+                backgroundColor:
+                  index % 3 === 0
+                    ? "#0d9488"
+                    : index % 3 === 1
+                      ? "#2dd4bf"
+                      : "#fbbf24",
+                animationDelay: `${(index % 6) * 45}ms`,
+                transform: `rotate(${index * 23}deg)`,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      <form
+        action={formAction}
+        className="space-y-4 p-5"
+        noValidate
+        onSubmit={(event) => {
+          const raw = new FormData(event.currentTarget).get("weight");
+          const parsed = typeof raw === "string" ? Number(raw) : Number.NaN;
+          setSubmittedWeight(Number.isFinite(parsed) ? parsed : null);
+          setSubmitCount((value) => value + 1);
+        }}
+      >
+        {state.status === "success" ? (
           <div
-            role={state.status === "error" ? "alert" : "status"}
-            className={`rounded-lg border px-3.5 py-3 text-sm ${
-              state.status === "error"
-                ? "border-rose-200 bg-rose-50 text-rose-700"
-                : "border-emerald-200 bg-emerald-50 text-emerald-800"
-            }`}
+            role="status"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800"
+          >
+            <p className="font-semibold">
+              {improved
+                ? `Down ${lostKg?.toFixed(2)} kg from last time`
+                : "Logged. Every week counts."}
+            </p>
+            <p className="mt-0.5 text-xs leading-5 text-emerald-700">
+              {improved
+                ? "Small, steady changes add up. Your goal bar, streak and badges are updated."
+                : state.message}
+            </p>
+          </div>
+        ) : state.status === "error" && state.message ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
           >
             {state.message}
           </div>

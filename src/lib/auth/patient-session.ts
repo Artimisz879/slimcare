@@ -19,6 +19,8 @@ export interface PatientAccountIdentity {
   patientId: string;
   phone: string;
   status: string;
+  /** Prisma Decimal in practice; converted at the portal boundary. */
+  goalWeightKg: unknown;
 }
 
 export interface PatientAuthContext {
@@ -176,6 +178,7 @@ export async function findValidPatientSession(
       patientId: record.account.patientId,
       phone: record.account.phone,
       status: record.account.status,
+      goalWeightKg: record.account.goalWeightKg,
     },
     patient: record.account.patient,
     clinic: {

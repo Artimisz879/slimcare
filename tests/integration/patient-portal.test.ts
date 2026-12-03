@@ -21,7 +21,10 @@ import {
   type TenantContext,
 } from "@/lib/auth/guards";
 import { normalizePhoneMY } from "@/modules/intake/duplicate";
-import { getDailyReportHub } from "@/modules/daily-report/service";
+import {
+  getDailyReportHub,
+  type DailyReportDb,
+} from "@/modules/daily-report/service";
 import {
   createPatientAccount,
   getPortalMeasurements,
@@ -29,6 +32,7 @@ import {
   loginPatient,
   provisionPatientAccount,
   recordPatientDailyUpdate,
+  setPatientGoal,
   type PortalContext,
 } from "@/modules/portal/service";
 import { clinicDateOnly } from "@/modules/portal/daily";
@@ -389,6 +393,32 @@ describe("daily update merge", () => {
   });
 });
 
+describe("personal goal", () => {
+  it("sets, audits and clears the patient-owned goal", async () => {
+    const set = await setPatientGoal(ctxA1, 72.5);
+    expect(set).toEqual({ ok: true, goalWeightKg: 72.5 });
+
+    const account = await prisma.patientLoginAccount.findUniqueOrThrow({
+      where: { id: accountA },
+      select: { goalWeightKg: true },
+    });
+    expect(Number(account.goalWeightKg)).toBe(72.5);
+
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        action: "patient.account.goal_changed",
+        actorPatientAccountId: accountA,
+        patientId: patientA,
+      },
+    });
+    expect(audit).not.toBeNull();
+    expect(JSON.stringify(audit?.changes)).not.toContain("72.5");
+
+    const cleared = await setPatientGoal(ctxA1, null);
+    expect(cleared).toEqual({ ok: true, goalWeightKg: null });
+  });
+});
+
 describe("doctor daily hub", () => {
   it("counts today, quiet 3d and 14d long gaps from real rows", async () => {
     const hub = await getDailyReportHub(doctorCtx);
@@ -410,6 +440,43 @@ describe("doctor daily hub", () => {
     expect(byPatient.get(patientGap)?.status).toBe("long_gap_14d");
     expect(byPatient.get(patientNoReport)?.status).toBe("long_gap_14d");
     expect(hub.summary.quietPatients).toHaveLength(4);
+  });
+
+  it("stays within three database queries regardless of patient count", async () => {
+    let calls = 0;
+    const countingDb = new Proxy(prisma, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        if (
+          property !== "patientLoginAccount" &&
+          property !== "progressRecord"
+        ) {
+          return value;
+        }
+        // Wrap the model delegate so every service call is counted, while the
+        // real PostgreSQL query still runs.
+        return new Proxy(value as object, {
+          get(modelTarget, operation, modelReceiver) {
+            const method = Reflect.get(modelTarget, operation, modelReceiver);
+            if (typeof method !== "function") {
+              return method;
+            }
+            return (...args: unknown[]) => {
+              calls += 1;
+              return (method as (...a: unknown[]) => unknown).apply(
+                modelTarget,
+                args,
+              );
+            };
+          },
+        });
+      },
+    }) as unknown as DailyReportDb;
+
+    const hub = await getDailyReportHub(doctorCtx, new Date(), countingDb);
+    expect(hub.rows).toHaveLength(5);
+    // Roster + grouped last report + recent window. No per-patient query.
+    expect(calls).toBe(3);
   });
 });
 
