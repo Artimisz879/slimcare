@@ -12,6 +12,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+type Query = Record<string, string | string[] | undefined>;
+
+function pick(query: Query, key: string): string | null {
+  const value = query[key];
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
+
 async function RedirectIfSignedIn() {
   await connection();
   const auth = await getOptionalPatientAuth();
@@ -21,27 +28,51 @@ async function RedirectIfSignedIn() {
   return null;
 }
 
-export default async function PatientLoginPage({
+/** Code-driven banners stream in; the form below is static HTML. */
+async function LoginBanners({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<Query>;
 }) {
-  const raw = await searchParams;
-  const pick = (key: string) => {
-    const value = raw[key];
-    return (Array.isArray(value) ? value[0] : value) ?? null;
-  };
+  const query = await searchParams;
+  const error = pick(query, "error");
+  const registered = Boolean(pick(query, "registered"));
 
+  return (
+    <>
+      {error ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+        >
+          Sign-in failed. Please try again or contact your clinic.
+        </p>
+      ) : null}
+      {registered ? (
+        <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900">
+          Your details are saved. Sign in with your phone number and password.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export default function PatientLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<Query>;
+}) {
   return (
     <>
       <Suspense fallback={null}>
         <RedirectIfSignedIn />
       </Suspense>
-      <PatientLoginForm
-        googleEnabled={isGoogleSignInConfigured()}
-        errorCode={pick("error")}
-        notice={pick("registered") ? "Your details are saved. Sign in with Google to open your portal." : null}
-      />
+      <div className="mx-auto w-full max-w-md">
+        <Suspense fallback={null}>
+          <LoginBanners searchParams={searchParams} />
+        </Suspense>
+        <PatientLoginForm googleEnabled={isGoogleSignInConfigured()} />
+      </div>
       <p className="mt-6 text-center text-xs leading-5 text-slate-500">
         Clinic staff sign in{" "}
         <Link href="/login" className="font-semibold text-brand-700">

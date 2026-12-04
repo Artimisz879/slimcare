@@ -181,7 +181,7 @@ export default async function ActivitiesPage({
           </p>
         </div>
       ) : (
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {results.map((activity) => (
             <ActivityCard
               key={activity.key}

@@ -70,7 +70,7 @@
   }
 
   .btn-primary {
-    @apply inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-secondary {
@@ -466,5 +466,14 @@
 
   .portal-theme .portal-checkin-panel {
     background-image: linear-gradient(180deg, rgb(253 241 236 / 0.36), transparent 9rem);
+  }
+}
+
+
+/* Visible, consistent keyboard focus everywhere (WCAG 2.4.7). */
+@layer base {
+  :where(input, textarea, select, a, button, summary):focus-visible {
+    outline: 2px solid var(--color-brand-700);
+    outline-offset: 2px;
   }
 }
