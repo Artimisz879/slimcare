@@ -131,6 +131,18 @@ function FieldControl({
   };
 
   switch (field.fieldType) {
+    case FormFieldType.SHORT_TEXT:
+      return (
+        <input
+          {...shared}
+          type="text"
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={field.placeholder ?? undefined}
+          className="field-input"
+        />
+      );
+
     case FormFieldType.LONG_TEXT:
       return (
         <textarea
