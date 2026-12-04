@@ -10,7 +10,6 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { PlanTabs } from "@/components/portal/plan-tabs";
-import { PortalNav } from "@/components/portal/portal-nav";
 import { loadPatientPageContext } from "@/lib/auth/patient-guards";
 import { clinicDateOnly } from "@/modules/portal/daily";
 import { portalContextFromAuth } from "@/modules/portal/service";
@@ -175,8 +174,6 @@ async function PlanContent({
           </p>
         </div>
       </header>
-
-      <PortalNav active="plan" />
 
       <PlanTabs active="appointments" />
 

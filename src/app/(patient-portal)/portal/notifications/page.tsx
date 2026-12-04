@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft, BellRing } from "lucide-react";
-import { PortalNav } from "@/components/portal/portal-nav";
 import { formatDateTime } from "@/components/portal/format";
 import { loadPatientPageContext } from "@/lib/auth/patient-guards";
 import { portalContextFromAuth } from "@/modules/portal/service";
@@ -40,8 +39,6 @@ async function NotificationsContent() {
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Today
         </Link>
       </header>
-
-      <PortalNav active="today" />
 
       <div className="mt-5 space-y-3">
         {unread > 0 ? (

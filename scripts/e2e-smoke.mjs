@@ -79,7 +79,7 @@ try {
 
     const routes = [
       "/portal",
-      "/portal/progress",
+      "/portal/progress", "/portal/check-in", "/portal/history",
       "/portal/plan",
       "/portal/plan/activities",
       "/portal/notifications",

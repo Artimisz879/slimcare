@@ -6,7 +6,6 @@ import { DoctorNoteCard, SectionHeading } from "@/components/portal/dashboard-ca
 import { formatAnswer, formatDateTime } from "@/components/portal/format";
 import { PatientGoalForm } from "@/components/portal/patient-goal-form";
 import { PatientPasswordForm } from "@/components/portal/patient-password-form";
-import { PortalNav } from "@/components/portal/portal-nav";
 import { getGoogleLinkStatus } from "@/modules/authentication/patient-google";
 import { isGoogleSignInConfigured } from "@/modules/authentication/google";
 import { loadPatientPageContext } from "@/lib/auth/patient-guards";
@@ -33,16 +32,8 @@ async function ProfileContent() {
 
   return (
     <div>
-      <header>
-        <h1 className="portal-hello text-2xl font-semibold tracking-tight text-slate-900">
-          Profile
-        </h1>
-        <p className="mt-1 text-sm leading-6 text-slate-600">
-          Your details, your goal and your clinic — all in one place.
-        </p>
-      </header>
-
-      <PortalNav active="profile" />
+      <h1 tabIndex={-1}>Profile</h1>
+      <p className="pj-intro">Your details, your goal and your clinic.</p>
 
       <div className="mt-5 space-y-4">
         <section className="card p-5">
