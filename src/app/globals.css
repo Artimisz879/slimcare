@@ -473,7 +473,8 @@
 /* Visible, consistent keyboard focus everywhere (WCAG 2.4.7). */
 @layer base {
   :where(input, textarea, select, a, button, summary):focus-visible {
-    outline: 2px solid var(--color-brand-700);
+    /* Utilities set `outline: none`; accessibility wins over the utility layer. */
+    outline: 2px solid var(--color-brand-700) !important;
     outline-offset: 2px;
   }
 }
