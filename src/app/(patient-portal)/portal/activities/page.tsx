@@ -104,7 +104,7 @@ export default async function ActivitiesPage({
         </p>
       </section>
 
-      <form className="mt-4 flex flex-col gap-2" role="search">
+      <form className="mt-4 flex flex-col gap-3" role="search">
         <label htmlFor="activity-search" className="sr-only">
           Search activities
         </label>
@@ -153,7 +153,7 @@ export default async function ActivitiesPage({
             ))}
           </select>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="mt-1 flex items-center gap-2">
           <button type="submit" className="btn-primary flex-1">
             Show activities
           </button>
