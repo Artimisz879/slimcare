@@ -422,3 +422,49 @@
     animation: none;
   }
 }
+
+
+/* Patient dashboard polish — visual refinements stay scoped to .portal-theme. */
+@layer components {
+  .portal-theme .portal-weight-card {
+    border-color: #efd9d4;
+    background-image:
+      radial-gradient(ellipse 44% 62% at 100% 0%, rgb(243 198 187 / 0.62), transparent 100%),
+      linear-gradient(132deg, #fff8f4 0%, #fffcf9 54%, #f9e8ed 100%);
+    box-shadow:
+      0 1px 2px rgb(78 38 48 / 0.04),
+      0 24px 44px -34px rgb(140 50 72 / 0.42);
+  }
+
+  .portal-theme .portal-weight-card .portal-petal {
+    opacity: 0.58;
+  }
+
+  .portal-theme .portal-stat-card--trend {
+    background-image: linear-gradient(145deg, #fffcf9 0%, #fdf1ec 100%);
+  }
+
+  .portal-theme .portal-stat-card--streak {
+    background-image: linear-gradient(145deg, #fffcf9 0%, #f9edf1 100%);
+  }
+
+  .portal-theme .portal-activity-card {
+    background-image: linear-gradient(145deg, #fffcf9 0%, #fff9f5 100%);
+  }
+
+  .portal-theme .portal-checkin-toggle:hover {
+    background-color: rgb(253 241 236 / 0.62);
+  }
+
+  .portal-theme .portal-checkin-toggle:focus-visible {
+    position: relative;
+    z-index: 1;
+    border-radius: var(--radius-card);
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: -3px;
+  }
+
+  .portal-theme .portal-checkin-panel {
+    background-image: linear-gradient(180deg, rgb(253 241 236 / 0.36), transparent 9rem);
+  }
+}
