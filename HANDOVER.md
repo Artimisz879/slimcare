@@ -74,3 +74,17 @@ PARTIAL/NONE: Playwright/Phase-8 QA never run; Phase 9 docs partial; patient fil
   (3) `proxy_set_header Host $host` strips the port and Next 16 rejects Server Actions
   as cross-origin — use `$http_host`; (4) over plain HTTP the Secure session cookie is
   dropped, so the preview must be served over TLS (8443 with the existing cert).
+
+## Patient journal released to production — 2026-12-05
+
+- Branch `feature/slimcare-patient-wellness` @ `57edcce` (port of the reviewed
+  SlimCare-Journal demo into the real portal). Deployed to BOTH preview
+  (`:8443`) and production (`443`, service `slimcare`).
+- Production data untouched apart from additive migrations `20261207`, `20261208`,
+  `20261209` (`prisma migrate deploy`; no reset, no destructive DDL).
+  Existing patient accounts verified still `active`: 0114**** and 0115****.
+- Backups before cutover: `/root/backups/db-20261205-030939.sql.gz` and
+  `/root/backups/app-20261205-030939.tar.gz`.
+- Rollback: `systemctl stop slimcare && rm -rf /opt/slimcare/app && tar -C /opt/slimcare -xzf /root/backups/app-20261205-030939.tar.gz && chown -R slimcare:slimcare /opt/slimcare/app && systemctl start slimcare`
+  (DB rollback only if a migration is at fault: restore the pg_dump into `slimcare`).
+- Seed/read verification is done on `slimcare_preview`; production is never seeded.
