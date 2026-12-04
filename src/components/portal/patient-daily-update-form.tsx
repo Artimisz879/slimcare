@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Activity, CheckCircle2, ChevronDown } from "lucide-react";
 import { submitPatientDailyUpdateAction } from "@/modules/portal/actions";
 import { initialPortalFormState } from "@/modules/portal/form-state";
 
@@ -28,6 +29,7 @@ export function PatientDailyUpdateForm({
   );
   const [submittedWeight, setSubmittedWeight] = useState<number | null>(null);
   const [submitCount, setSubmitCount] = useState(0);
+  const [expanded, setExpanded] = useState(false);
   const errors = state.fieldErrors ?? {};
 
   const improved =
@@ -46,19 +48,43 @@ export function PatientDailyUpdateForm({
 
   return (
     <section className="card relative overflow-hidden">
-      <div className="border-b border-brand-100/80 bg-brand-50/70 px-5 py-5">
-        <p className="text-[10px] font-semibold tracking-[0.14em] text-brand-700 uppercase">
-          {hasToday ? "Today is already recorded" : "Today's check-in"}
-        </p>
-        <h2 className="mt-1 text-lg font-semibold text-brand-900">
-          {hasToday ? "Update today's weight" : "How are you today?"}
-        </h2>
-        <p className="mt-1 text-sm leading-6 text-brand-800/80">
-          {hasToday
-            ? "Saving again replaces today's entry. Only one update is kept per day."
-            : "Add your weight in kilograms. Waist, blood pressure and a note are optional."}
-        </p>
-      </div>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="daily-checkin-fields"
+        onClick={() => setExpanded((value) => !value)}
+        className="portal-checkin-toggle flex w-full items-center gap-3 px-4 py-4 text-left transition sm:px-5 sm:py-5"
+      >
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-100 to-brand-50 text-brand-700 shadow-sm">
+          {hasToday ? (
+            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <Activity className="h-5 w-5" aria-hidden="true" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10px] font-semibold tracking-[0.15em] text-brand-700 uppercase">
+            Your daily check-in
+          </span>
+          <span className="portal-hello mt-1 block text-lg font-semibold leading-tight text-slate-900 sm:text-xl">
+            {hasToday ? "Today's update is saved" : "How are you feeling today?"}
+          </span>
+          <span className="mt-1 block text-xs leading-5 text-slate-600">
+            {hasToday
+              ? "Your report is in. You can add or correct today's details."
+              : "A quick weight update. Other measurements are optional."}
+          </span>
+        </span>
+        <span className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-brand-200 bg-white/85 px-3 text-[11px] font-semibold text-brand-800">
+          {expanded ? "Close" : hasToday ? "Edit" : "Update"}
+          <ChevronDown
+            className={"h-3.5 w-3.5 transition-transform duration-200 " + (expanded ? "rotate-180" : "")}
+            aria-hidden="true"
+          />
+        </span>
+      </button>
+      {expanded ? (
+        <div id="daily-checkin-fields" className="portal-checkin-panel border-t border-brand-100/80 px-4 py-5 sm:px-5">
 
       {celebrate ? (
         <div
@@ -72,12 +98,6 @@ export function PatientDailyUpdateForm({
               className="confetti-piece"
               style={{
                 left: `${6 + ((index * 37) % 88)}%`,
-                backgroundColor:
-                  index % 3 === 0
-                    ? "#0d9488"
-                    : index % 3 === 1
-                      ? "#2dd4bf"
-                      : "#fbbf24",
                 animationDelay: `${(index % 6) * 45}ms`,
                 transform: `rotate(${index * 23}deg)`,
               }}
@@ -88,13 +108,14 @@ export function PatientDailyUpdateForm({
 
       <form
         action={formAction}
-        className="space-y-4 p-5"
+        className="space-y-4"
         noValidate
         onSubmit={(event) => {
           const raw = new FormData(event.currentTarget).get("weight");
           const parsed = typeof raw === "string" ? Number(raw) : Number.NaN;
           setSubmittedWeight(Number.isFinite(parsed) ? parsed : null);
           setSubmitCount((value) => value + 1);
+          setExpanded(true);
         }}
       >
         {state.status === "success" ? (
@@ -243,7 +264,9 @@ export function PatientDailyUpdateForm({
               ? "Update today's entry"
               : "Save today's update"}
         </button>
-      </form>
+          </form>
+        </div>
+      ) : null}
     </section>
   );
 }
