@@ -419,3 +419,75 @@ All measured routes are below the 400 ms p-max target. Perf script: `node script
 - The “From your doctor” card is a read-only echo of the latest consultation follow-up text; there is still no patient↔clinic messaging system.
 - Charts remain client-side Recharts (already a dependency). The new gradient/markers/empty state use existing Recharts and CSS only.
 - The perf numbers are local, small-dataset measurements; they prove the harness and the fixed query budgets, not production latency under WAN/database load.
+
+## PHASE 10C — General Activity Library + patient-scope theme (branch `feat/activity-library`, 2026-12-04)
+
+### Delivered
+- **Patient-scope token layer** (merged to `main`, commit `6215707`): `.portal-theme` in
+  `src/app/globals.css` remaps the Tailwind `--color-*` scale (rose/blush brand, warm
+  neutrals, sage positives) inside the patient layout only; clinic (teal) and platform
+  surfaces are untouched because they never match the ancestor. Adds serif display
+  headings, pill CTAs, hairline cards, CSS-only sprig/petal motifs and a
+  progress-reactive `data-mood` (`bloom` / `steady` / `quiet`) derived from recorded
+  streak, weekly delta and quiet status — no invented values. All motion is CSS and
+  respects `prefers-reduced-motion`.
+- **Activity catalogue** (`src/modules/activities/catalog.ts`): 45 curated, low-impact,
+  beginner-friendly activities across five categories (walking, stretching, low-impact,
+  mobility, everyday movement). Original copy: every entry has a summary, 3+ steps,
+  equipment list and a safety note; no calorie, diagnosis, treatment or guarantee claims
+  (asserted in a unit test). The catalogue lives in code and is versioned with the app.
+- **Data model** (`20261207_activity-library`): one table `patient_activities`
+  (`clinic_id`, `patient_id`, `activity_key`, snapshot `activity_name` / `category` /
+  `difficulty` / `duration_minutes`, `activity_date` = UTC midnight of the clinic day,
+  `status` PLANNED/COMPLETED/SKIPPED, `completed_at`, timestamps). `UNIQUE
+  (clinic_id, patient_id, activity_key, activity_date)` prevents duplicate rows per day;
+  composite FK `(patient_id, clinic_id) → patients(id, clinic_id)` prevents cross-tenant
+  pairing at the database level. No existing table was altered or dropped.
+- **Service + actions** (`src/modules/activities/service.ts`, `actions.ts`): every read
+  and write takes `PortalContext` (session-derived clinic/patient ids). Add is
+  idempotent, never un-completes a completed activity, revives a skipped one; status
+  changes are audited (`activity.plan.added` / `activity.plan.readded` /
+  `activity.status.changed`) with the key and state only — no health values.
+- **UI**: `/portal/activities` (search, category + effort filters, original inline SVG
+  illustration per category, add-to-today) and `/portal/activities/[key]` (steps,
+  equipment, safety, mark done / undo). Today tab gains a "Today's movement" card with
+  completion bar, done/skip/undo controls, weekly count and zero-guilt copy. All controls
+  are plain forms + server actions (no client JS bundle added).
+
+### Tests added
+- Unit `tests/unit/activities/catalogue.test.ts` (13): ≥40 activities, unique keys,
+  allowed categories, complete fields, banned health-claim words, browse/search/filter,
+  unknown-key handling.
+- Unit `tests/unit/activities/progress.test.ts` (10): trailing-day windows across month
+  boundaries, daily counts, percentage clamping, skipped-rows-ignored rule, weekly/
+  monthly windows, 14-day series.
+- Integration `tests/integration/activities.test.ts` (15): empty start, add + snapshot,
+  idempotent re-add, unknown key, completion and percentage, undo correction with audit,
+  skipped revival, no-un-complete-on-readd, complete-from-library, history window, stored
+  day alignment, cross-clinic invisibility, per-session scoping for the same key,
+  database unique enforcement, cross-tenant pair rejection.
+
+### Verification (actual command output)
+- `npm test` → `Test Files 29 passed (29)`, `Tests 240 passed (240)`.
+- `npx tsc --noEmit` → no output, exit 0.
+- `npm run lint` → no output, exit 0.
+- `npm run build` → Next.js 16.5.0 compiled successfully; `/portal/activities` and
+  `/portal/activities/[key]` present in the route manifest.
+- `npx prisma validate` → valid; `npx prisma migrate deploy` → 11 migrations,
+  `20261207_activity-library` applied; `npx prisma migrate status` → up to date.
+- Headless Chromium (Playwright-core, local production build, real patient session),
+  6 viewports (360/375/390/430/768/1280) × 6 patient routes: every page 200, zero
+  horizontal overflow, zero console errors, no control under 44px tap height.
+- Contrast probe over 445 text nodes on Today / library / detail: 0 WCAG AA failures.
+
+### Notes / limitations
+- Not deployed: the live demo still runs the previous build. The branch is for the
+  owner's phone review before merge (queue rule).
+- Activity tracking is self-reported and labelled as such; no calorie or outcome claims.
+- No doctor-assigned plans and no reminders/notifications for activities in this phase.
+- The catalogue is code, not a table: changing copy ships with a deploy, and existing
+  patient rows keep their snapshot.
+- `20261205_phase10-patient-portal` had a stale checksum in `_prisma_migrations`
+  (file edited after it was applied, schema identical). The checksum row was updated to
+  match the committed file so `migrate dev` stops reporting drift; the diff between the
+  live schema and the committed schema was empty apart from the new activity table.

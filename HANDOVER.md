@@ -4,8 +4,9 @@ Read this first, then verify, then continue. Do not re-do completed work.
 
 ## State snapshot
 - Repo: C:\Users\style\slimcare (branch main, clean tree). Remote: https://github.com/Artimisz879/slimcare (PUBLIC, pushed to 1538b8d).
-- Stack: Next.js 16 App Router (cacheComponents on), TS, Tailwind, Prisma 7 (adapter-pg, generated client src/generated), PostgreSQL, bcryptjs, Recharts. 47 models, 26 test files / 202 tests (all green at handover), tsc clean, build clean.
-- Verify first: `npm test && npx tsc --noEmit && npm run build` (expect 202/26 green); `curl https://slimcare.artimisz.my/login` (expect 200); `ssh moonbeam 'systemctl is-active slimcare'`.
+- Stack: Next.js 16 App Router (cacheComponents on), TS, Tailwind, Prisma 7 (adapter-pg, generated client src/generated), PostgreSQL, bcryptjs, Recharts. 48 models, 29 test files / 240 tests (all green), tsc clean, build clean.
+- Verify first: `npm test && npx tsc --noEmit && npm run build` (expect 240/29 green); `curl https://slimcare.artimisz.my/login` (expect 200); `ssh moonbeam 'systemctl is-active slimcare'`.
+- Branches: `main` = patient theme merged (`6215707`); `feat/activity-library` = Activity Library, awaiting owner phone review before merge.
 
 ## Databases
 - Local dev: portable Zonky PG17 on 127.0.0.1:5433, DB slimcare. Start: `slimcare/scripts/start-pg.ps1` (must re-run after every reboot).
@@ -33,9 +34,11 @@ PARTIAL/NONE: Playwright/Phase-8 QA never run; Phase 9 docs partial; patient fil
 - Public intake form: every FormFieldType needs a renderer case in src/components/intake/public-registration-form.tsx (SHORT_TEXT/SECTION_HEADING/DESCRIPTION bugs shipped once; add render-per-type tests in Phase 8).
 - Login rate limiter locks after a few failures with generic message — clear via `delete from login_attempts` (dev/demo only).
 - Phase 7 subscriptions intentionally on HOLD by owner.
+- `20261205_phase10-patient-portal` had a stale `_prisma_migrations` checksum (file edited after apply; schema identical). Fixed by updating that row's checksum. If a future `migrate dev` reports drift there, check the schema diff before resetting anything — never `migrate reset` (local demo data) and never touch the live DB.
+- Local :3001 `next start` instances survive a rebuild; kill the LISTEN pid with PowerShell `Stop-Process` (taskkill via git-bash cmd //c fails) before starting a new one, or you will screenshot a stale build.
 
 ## Next queue (order)
-1) Receive/assess GPT design proposal → patient-portal token-layer restyle (CSS-only, tests untouched).
-2) Activity Library on branch feat/activity-library: curate ~40-60 low-impact activities from Unlicense dataset, original SVG illustrations, 2 tracking tables (unique completion per patient/activity/day), /portal/activities + Today card; user reviews phone mockup before merge.
-3) Phase 8: Playwright e2e + field-renderer tests + tenant isolation suite.
+1) ~~Patient-portal token-layer restyle~~ DONE on `main` (`6215707`): `.portal-theme` rose/blush remap, serif display, sprig motifs, progress-reactive `data-mood`.
+2) ~~Activity Library~~ DONE on `feat/activity-library` (not merged): 45 curated activities in `src/modules/activities/catalog.ts`, 1 table `patient_activities` (unique per patient/activity/day + composite tenant FK), `/portal/activities`, `/portal/activities/[key]`, Today card, 38 new tests. Owner reviews phone screenshots BEFORE merge; no deploy yet.
+3) Phase 8: Playwright e2e (browser tool in Hermes is currently broken on this host — playwright-core + ms-playwright chromium works: install to a scratch dir, launch `chromium-1255/chrome-win64/chrome.exe`), field-renderer tests, tenant isolation suite.
 4) Phase 9: DEPLOYMENT.md, password rotation, SMTP wiring.

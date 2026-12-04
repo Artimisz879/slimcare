@@ -235,6 +235,29 @@ enum PatientAccountStatus {
   SUSPENDED @map("suspended")
 }
 
+/// General activity library categories. Curated for ordinary weight-management
+/// patients: low-impact, beginner-friendly, no gym/performance programmes.
+enum ActivityCategory {
+  WALKING    @map("walking")
+  STRETCHING @map("stretching")
+  LOW_IMPACT @map("low_impact")
+  MOBILITY   @map("mobility")
+  HOME       @map("home")
+}
+
+enum ActivityDifficulty {
+  GENTLE   @map("gentle")
+  EASY     @map("easy")
+  MODERATE @map("moderate")
+}
+
+/// Patient's own state for one activity on one clinic calendar day.
+enum PatientActivityStatus {
+  PLANNED   @map("planned")
+  COMPLETED @map("completed")
+  SKIPPED   @map("skipped")
+}
+
 enum ObservationType {
   SYMPTOM      @map("symptom")
   SIDE_EFFECT  @map("side_effect")
@@ -466,6 +489,7 @@ model Clinic {
   registrationTokens    RegistrationToken[]
   patientUpdateTokens   PatientUpdateToken[]
   patientLoginAccounts  PatientLoginAccount[]
+  patientActivities     PatientActivity[]
   supportAccessGrants   SupportAccessGrant[]
   auditLogs             AuditLog[]
   accessLogs            AccessLog[]
@@ -941,6 +965,7 @@ model Patient {
   notifications         Notification[]
   updateTokens          PatientUpdateToken[]
   loginAccount          PatientLoginAccount?
+  activities            PatientActivity[]
   auditLogs             AuditLog[]
   accessLogs            AccessLog[]
 
@@ -1397,6 +1422,35 @@ model ProgressRecord {
   @@index([clinicId, measuredAt])
   @@index([clinicId, source])
   @@map("progress_records")
+}
+
+/// One row per patient × activity × clinic calendar day. The catalogue itself
+/// is code (src/modules/activities/catalog.ts), versioned with the app; each row
+/// snapshots the display fields so editing or retiring a catalogue entry never
+/// rewrites what a patient already recorded. `activity_date` is UTC midnight of
+/// the clinic-local calendar day, matching the progress_records daily convention.
+model PatientActivity {
+  id              String                 @id @default(uuid()) @db.Uuid
+  clinicId        String                 @map("clinic_id") @db.Uuid
+  patientId       String                 @map("patient_id") @db.Uuid
+  activityKey     String                 @map("activity_key")
+  activityName    String                 @map("activity_name")
+  category        ActivityCategory
+  difficulty      ActivityDifficulty
+  durationMinutes Int                    @map("duration_minutes")
+  activityDate    DateTime               @map("activity_date") @db.Timestamptz(6)
+  status          PatientActivityStatus  @default(PLANNED)
+  completedAt     DateTime?              @map("completed_at") @db.Timestamptz(6)
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  clinic  Clinic  @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  patient Patient @relation(fields: [patientId, clinicId], references: [id, clinicId], onDelete: Restrict)
+
+  @@unique([clinicId, patientId, activityKey, activityDate])
+  @@index([clinicId, patientId, activityDate])
+  @@index([clinicId, activityDate])
+  @@map("patient_activities")
 }
 
 model ClinicalObservation {

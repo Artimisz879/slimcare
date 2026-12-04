@@ -128,7 +128,7 @@ src/
 │  └─ api/                    downloads, internal jobs, health, webhooks
 ├─ components/                ui, dashboard, patients, forms, consultations, shared
 ├─ modules/                   authentication, clinics, patients, intake,
-│                             consultations, progress, documents, appointments,
+│                             consultations, progress, activities, documents, appointments,
 │                             subscriptions, reporting
 ├─ lib/                       auth, database, security, validation, storage,
 │                             email, jobs, utilities
@@ -146,6 +146,7 @@ docs/                         ARCHITECTURE, DATABASE, SECURITY, API, DEPLOYMENT,
 | `intake` | Forms, versions, fields, publishing, public submission, answers, review queue |
 | `consultations` | Consultations, assessments, plans, amendments, clinical audit |
 | `progress` | Measurements, BMI, charts data, follow-ups |
+| `activities` | General activity catalogue (code), patient daily plan, completion history, consistency summaries |
 | `documents` | Upload metadata, access policy, download grants, scan status |
 | `appointments` | Appointments, follow-up dates, reminder scheduling |
 | `subscriptions` | Plans, subscriptions, usage limits, billing abstraction and sandbox |
@@ -155,7 +156,7 @@ Extensions justified by the requirements: `modules/platform` (super-admin use ca
 
 ## 6. Data model overview
 
-Grouped per §8: platform (`platform_users`, `clinics`, `clinic_branches`, `subscription_plans`, `subscriptions`, `billing_transactions`, `platform_settings`); clinic users (`users`, `clinic_memberships`, `roles`, `permissions`, `user_sessions`); patient records (`patients`, `patient_assignments`, `medical_histories`, `patient_medications`, `patient_allergies`, `patient_consents`, `patient_documents`); forms (`intake_forms`, `intake_form_versions`, `intake_form_fields`, `form_submissions`, `form_answers`); clinical (`consultations`, `clinical_assessments`, `treatment_plans`, `progress_records`, `clinical_observations`); operations (`appointments`, `notifications`, `notification_templates`, `clinic_settings`); security (`audit_logs`, `access_logs`, `security_events`). Additions: `registration_tokens`, `jobs`, `membership_permission_grants`, `support_access_grants`.
+Grouped per §8: platform (`platform_users`, `clinics`, `clinic_branches`, `subscription_plans`, `subscriptions`, `billing_transactions`, `platform_settings`); clinic users (`users`, `clinic_memberships`, `roles`, `permissions`, `user_sessions`); patient records (`patients`, `patient_assignments`, `medical_histories`, `patient_medications`, `patient_allergies`, `patient_consents`, `patient_documents`); forms (`intake_forms`, `intake_form_versions`, `intake_form_fields`, `form_submissions`, `form_answers`); clinical (`consultations`, `clinical_assessments`, `treatment_plans`, `progress_records`, `clinical_observations`); patient self-care (`patient_activities`); operations (`appointments`, `notifications`, `notification_templates`, `clinic_settings`); security (`audit_logs`, `access_logs`, `security_events`). Additions: `registration_tokens`, `jobs`, `membership_permission_grants`, `support_access_grants`.
 
 Conventions:
 

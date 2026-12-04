@@ -15,10 +15,12 @@ import {
   User as UserIcon,
   Weight,
 } from "lucide-react";
+import { TodayActivityCard } from "@/components/portal/activity-cards";
 import { PatientDailyUpdateForm } from "@/components/portal/patient-daily-update-form";
 import { PatientGoalForm } from "@/components/portal/patient-goal-form";
 import { PatientPasswordForm } from "@/components/portal/patient-password-form";
 import { ProgressCharts } from "@/components/progress/progress-charts";
+import { getPortalActivityOverview } from "@/modules/activities/service";
 import { QUIET_STREAK_LABELS } from "@/modules/portal/daily";
 import {
   getPortalClinicInfo,
@@ -485,10 +487,11 @@ async function PortalContent({
   // actually render them, so My progress is a single query and Today does not
   // pay for the Profile tab.
   const needsClinic = tab === "today" || tab === "clinic";
-  const [measurements, clinic, profile] = await Promise.all([
+  const [measurements, clinic, profile, activityOverview] = await Promise.all([
     getPortalMeasurements(ctx),
     needsClinic ? getPortalClinicInfo(ctx) : Promise.resolve(null),
     tab === "profile" ? getPortalProfile(ctx) : Promise.resolve(null),
+    tab === "today" ? getPortalActivityOverview(ctx) : Promise.resolve(null),
   ]);
   const dashboard = await getPortalDashboard(ctx, new Date(), measurements);
   const motivation = dashboard.motivation;
@@ -653,6 +656,13 @@ async function PortalContent({
               compareWeightKg={compareWeightKg}
             />
 
+            {activityOverview ? (
+              <TodayActivityCard
+                rows={activityOverview.today}
+                summary={activityOverview.summary}
+              />
+            ) : null}
+
             {clinic?.doctorNote ? (
               <DoctorNoteCard note={clinic.doctorNote} timezone={ctx.clinicTimezone} />
             ) : null}
@@ -674,7 +684,7 @@ async function PortalContent({
                 </div>
                 <Link
                   href="/portal?tab=progress"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700"
+                  className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-brand-700"
                 >
                   All progress <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
