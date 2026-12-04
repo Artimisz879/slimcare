@@ -7,7 +7,7 @@ import { CalendarDays, Footprints } from "lucide-react";
  */
 export function PlanTabs({ active }: { active: "appointments" | "activities" }) {
   const base =
-    "flex min-h-10 items-center justify-center gap-1.5 rounded-full text-xs font-semibold";
+    "flex min-h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold";
   return (
     <nav
       aria-label="My plan sections"

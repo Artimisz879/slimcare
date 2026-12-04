@@ -26,7 +26,7 @@ export default function PatientPortalLayout({
 
         </div>
       </header>
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-28 sm:px-6 sm:py-10">
+      <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-32 sm:px-6 sm:py-10">
         {children}
       </main>
     </div>

@@ -126,7 +126,7 @@ async function TodayContent({
           <p className="portal-pill inline-flex rounded-full px-3 py-1 text-[10px] font-semibold uppercase">
             {ctx.clinicName}
           </p>
-          <h1 className="portal-hello mt-3 truncate text-[2rem] leading-tight font-semibold tracking-tight text-slate-900 sm:text-[2.35rem]">
+          <h1 className="portal-hello mt-3 text-[1.85rem] leading-[1.15] font-semibold tracking-tight text-balance text-slate-900 sm:text-[2.2rem]">
             {greetingFor(new Date(), ctx.clinicTimezone)}, {firstName}
           </h1>
           <p className="mt-1.5 text-sm leading-6 text-slate-600">
