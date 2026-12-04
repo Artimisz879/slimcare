@@ -39,20 +39,25 @@ export function WeightHero({
 }) {
   if (!latest || latest.weightKg === null) {
     return (
-      <section className="card portal-hero p-5">
-        <p className="text-[10px] font-semibold tracking-wide text-brand-700 uppercase">
-          Your weight journey
-        </p>
-        <h2 className="mt-1 text-lg font-semibold text-slate-900">
-          Your first check-in starts the story
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          Save today&apos;s weight below and this space becomes your journey view:
-          latest weight, weekly change and how far you are from your own goal.
-        </p>
-        <a href="#daily-update" className="btn-primary mt-4 inline-flex">
-          Add today&apos;s weight
-        </a>
+      <section className="card portal-weight-card relative isolate overflow-hidden p-5 sm:p-6">
+        <span
+          aria-hidden="true"
+          className="portal-petal right-[-18px] top-[-24px] h-28 w-28 rotate-[24deg]"
+        />
+        <div className="relative z-10 max-w-md">
+          <p className="text-[10px] font-semibold tracking-[0.16em] text-brand-700 uppercase">
+            Your wellness journey
+          </p>
+          <h2 className="portal-hello mt-2 text-2xl font-semibold leading-tight text-slate-900 sm:text-3xl">
+            A fresh start begins with one small step.
+          </h2>
+          <p className="mt-2 max-w-sm text-sm leading-6 text-slate-600">
+            Add your first weight check-in to see your personal progress take shape.
+          </p>
+          <a href="#daily-update" className="btn-primary mt-5 inline-flex w-auto px-5">
+            Add today&apos;s check-in
+          </a>
+        </div>
       </section>
     );
   }
@@ -79,94 +84,124 @@ export function WeightHero({
         )
       : null;
 
-  const ring = 2 * Math.PI * 42;
+  const ring = 2 * Math.PI * 43;
   const ringOffset = percent === null ? ring : ring * (1 - percent / 100);
 
   return (
-    <section className="card portal-hero relative overflow-hidden p-5">
-      <div className="flex items-start justify-between gap-4">
+    <section className="card portal-weight-card relative isolate overflow-hidden p-5 sm:p-6">
+      <span
+        aria-hidden="true"
+        className="portal-petal right-[-22px] top-[-28px] h-32 w-32 rotate-[24deg]"
+      />
+      <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:gap-6">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold tracking-wide text-brand-700 uppercase">
-            Latest weight
+          <span className="inline-flex items-center rounded-full border border-brand-100 bg-white/75 px-3 py-1 text-[9px] font-semibold tracking-[0.14em] text-brand-800 uppercase">
+            Your weight journey
+          </span>
+          <p className="mt-4 text-[10px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
+            Latest recorded weight
           </p>
-          <p className="mt-2 flex items-baseline gap-1.5">
-            <span className="portal-hello text-[2.6rem] leading-none font-semibold tracking-tight text-slate-900">
+          <p className="mt-1 flex items-baseline gap-1.5">
+            <span className="portal-hello text-[3.1rem] leading-none font-semibold tracking-tight text-slate-900 sm:text-[3.6rem]">
               {weight.toFixed(1)}
             </span>
             <span className="text-sm font-semibold text-slate-500">kg</span>
           </p>
-          <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {delta !== null ? (
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                  down
-                    ? "bg-emerald-50 text-emerald-800"
+                className={
+                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold " +
+                  (down
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                     : up
-                      ? "bg-slate-100 text-slate-700"
-                      : "bg-slate-100 text-slate-600"
-                }`}
+                      ? "border-slate-200 bg-white/80 text-slate-700"
+                      : "border-brand-100 bg-white/80 text-slate-600")
+                }
               >
                 <Arrow className="h-3 w-3" aria-hidden="true" />
                 {delta > 0 ? "+" : ""}
                 {delta.toFixed(2)} kg
               </span>
             ) : null}
-            <span>{formatDate(latest.measuredAt, timezone)}</span>
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            {latest.source === "PATIENT_SELF" ? "Your update" : "Recorded by clinic"}
+            <span className="text-[11px] text-slate-600">
+              {formatDate(latest.measuredAt, timezone)}
+            </span>
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-500">
+            {latest.source === "PATIENT_SELF" ? "Your check-in" : "Recorded by your clinic"}
             {" · "}
             {quietLabel}
           </p>
         </div>
 
-        <div className="relative h-[104px] w-[104px] shrink-0" aria-hidden={percent === null}>
+        <div
+          className="relative h-[108px] w-[108px] shrink-0 sm:h-[132px] sm:w-[132px]"
+          role="img"
+          aria-label={
+            percent === null
+              ? "Goal progress is not available yet"
+              : percent + "% of your personal goal progress"
+          }
+        >
           <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+            <defs>
+              <linearGradient id="weight-goal-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#d97f7c" />
+                <stop offset="100%" stopColor="#a93f58" />
+              </linearGradient>
+            </defs>
             <circle
               cx="50"
               cy="50"
-              r="42"
+              r="43"
               fill="none"
               stroke="var(--color-brand-100)"
               strokeWidth="8"
             />
-            <circle
-              cx="50"
-              cy="50"
-              r="42"
-              fill="none"
-              stroke="var(--color-brand-600)"
-              strokeWidth="8"
-              strokeLinecap="round"
-              strokeDasharray={ring}
-              strokeDashoffset={ringOffset}
-              className="transition-[stroke-dashoffset] duration-700"
-            />
+            {percent !== null ? (
+              <circle
+                cx="50"
+                cy="50"
+                r="43"
+                fill="none"
+                stroke="url(#weight-goal-gradient)"
+                strokeWidth="8"
+                strokeLinecap="round"
+                strokeDasharray={ring}
+                strokeDashoffset={ringOffset}
+                className="transition-[stroke-dashoffset] duration-700"
+              />
+            ) : null}
           </svg>
           <span className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-lg font-semibold text-slate-900">
-              {percent === null ? "—" : `${percent}%`}
+            <span className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+              {percent === null ? "—" : percent + "%"}
             </span>
-            <span className="text-[9px] font-semibold tracking-wide text-slate-500 uppercase">
+            <span className="mt-0.5 text-[9px] font-semibold tracking-[0.12em] text-slate-500 uppercase">
               of goal
             </span>
           </span>
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
-        <span>
-          Start{" "}
-          <span className="font-semibold text-slate-700">
-            {startWeightKg === null ? "—" : `${startWeightKg.toFixed(1)} kg`}
-          </span>
-        </span>
-        <span>
-          Goal{" "}
-          <span className="font-semibold text-brand-700">
-            {goalWeightKg === null ? "not set" : `${goalWeightKg.toFixed(1)} kg`}
-          </span>
-        </span>
+      <div className="relative z-10 mt-5 grid grid-cols-2 gap-2 border-t border-[#efdcd5] pt-4">
+        <div className="rounded-2xl border border-white/80 bg-white/65 px-3 py-3">
+          <p className="text-[9px] font-semibold tracking-[0.13em] text-slate-500 uppercase">
+            Starting weight
+          </p>
+          <p className="mt-1 text-sm font-semibold text-slate-800">
+            {startWeightKg === null ? "—" : startWeightKg.toFixed(1) + " kg"}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-white/80 bg-white/65 px-3 py-3">
+          <p className="text-[9px] font-semibold tracking-[0.13em] text-slate-500 uppercase">
+            Personal goal
+          </p>
+          <p className="mt-1 text-sm font-semibold text-brand-800">
+            {goalWeightKg === null ? "Not set" : goalWeightKg.toFixed(1) + " kg"}
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -281,7 +316,7 @@ export function WeeklyDeltaCard({
   const up = deltaKg !== null && deltaKg > 0;
   const Arrow = down ? ArrowDownRight : ArrowUpRight;
   return (
-    <section className="card flex h-full flex-col p-4">
+    <section className="card portal-stat-card portal-stat-card--trend flex h-full flex-col p-4 sm:p-5">
       <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
         This week
       </p>
@@ -319,7 +354,7 @@ export function WeeklyDeltaCard({
 
 export function StreakCard({ streakDays }: { streakDays: number }) {
   return (
-    <section className="card relative flex h-full flex-col overflow-hidden p-4">
+    <section className="card portal-stat-card portal-stat-card--streak relative flex h-full flex-col overflow-hidden p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
