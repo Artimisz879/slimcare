@@ -123,16 +123,16 @@ async function TodayContent({
     <div data-mood={mood}>
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-wide text-brand-700 uppercase">
+          <p className="portal-pill inline-flex rounded-full px-3 py-1 text-[10px] font-semibold uppercase">
             {ctx.clinicName}
           </p>
-          <h1 className="portal-hello mt-1 truncate text-[1.7rem] leading-tight font-semibold tracking-tight text-slate-900">
+          <h1 className="portal-hello mt-3 truncate text-[2rem] leading-tight font-semibold tracking-tight text-slate-900 sm:text-[2.35rem]">
             {greetingFor(new Date(), ctx.clinicTimezone)}, {firstName}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1.5 text-sm leading-6 text-slate-600">
             {hasPatientToday
-              ? "Today's check-in is saved. Anything to add?"
-              : "Keep your story accurate."}
+              ? "Your daily check-in is saved. Keep taking things one day at a time."
+              : "A little progress, one day at a time."}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -171,7 +171,7 @@ async function TodayContent({
         </p>
       ) : null}
 
-      <div className="mt-5 space-y-4">
+      <div className="mt-6 space-y-4 sm:space-y-5">
         <WeightHero
           latest={latest}
           previous={previous}
@@ -198,12 +198,12 @@ async function TodayContent({
           />
         </div>
 
+        <NextAppointmentCard appointment={nextAppointment} timezone={ctx.clinicTimezone} />
+
         <TodayActivityCard
           rows={activityOverview.today}
           summary={activityOverview.summary}
         />
-
-        <NextAppointmentCard appointment={nextAppointment} timezone={ctx.clinicTimezone} />
 
         <JourneyCard goal={motivation.goal} hasGoal={goalWeightKg !== null} />
 
