@@ -701,6 +701,27 @@ export function PublicRegistrationForm({
 
                 <div className="space-y-5">
                   {currentSection.fields.map((field) => {
+                    // Decorative fields render as text, never as inputs.
+                    if (field.fieldType === FormFieldType.SECTION_HEADING) {
+                      return (
+                        <h3
+                          key={field.id}
+                          className="pt-2 text-sm font-semibold uppercase tracking-wide text-slate-500"
+                        >
+                          {field.label}
+                        </h3>
+                      );
+                    }
+                    if (field.fieldType === FormFieldType.DESCRIPTION) {
+                      return (
+                        <p
+                          key={field.id}
+                          className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600"
+                        >
+                          {field.description || field.label}
+                        </p>
+                      );
+                    }
                     const error = fieldError(field.id);
                     const inputId = `field-${field.id}`;
                     return (
