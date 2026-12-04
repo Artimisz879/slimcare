@@ -579,3 +579,19 @@ All measured routes are below the 400 ms p-max target. Perf script: `node script
   `<APP_BASE_URL>/portal/auth/google/callback` before this is called production-ready.
 - Clinic-issued single-use linking codes (second migration option) are not built; the
   in-session link flow is.
+
+
+## PHASE 10F — Journal interface live + QA fixes (2026-12-05)
+
+Independent QA (two agents: live read-only, preview authenticated) found four defects, all fixed and re-verified:
+
+- Sign-in HTML was postponed by the journal layout, so `/portal/login` was blank without
+  JavaScript. The authenticated shell now lives in the `portal/(journal)` route group and
+  the portal layout is session-free. Measured: full form text + phone input present with JS off.
+- Login card had no width cap (710 px input at 768, 1382 px at 1440). Now capped at 448 px.
+- Staff sign-in button was 3.74:1 (brand-600 on white). Now brand-700 (#0f766e) = 4.9:1.
+- Keyboard focus was a 1 px border change. Global `:focus-visible` outline added.
+- Activity library list was one column at every width; now `sm:grid-cols-2 xl:grid-cols-3`.
+
+Waist persistence was re-tested end to end on the preview build: `77.5 kg / 94 cm / patient_self`
+written and read back, so the earlier "unconfirmed" note was a test artefact.
