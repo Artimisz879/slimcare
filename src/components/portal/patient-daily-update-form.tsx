@@ -46,14 +46,14 @@ export function PatientDailyUpdateForm({
 
   return (
     <section className="card relative overflow-hidden">
-      <div className="bg-brand-700 px-5 py-5 text-white">
-        <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
+      <div className="border-b border-brand-100/80 bg-brand-50/70 px-5 py-5">
+        <p className="text-[10px] font-semibold tracking-[0.14em] text-brand-700 uppercase">
           {hasToday ? "Today is already recorded" : "Today's check-in"}
         </p>
-        <h2 className="mt-1 text-lg font-semibold">
+        <h2 className="mt-1 text-lg font-semibold text-brand-900">
           {hasToday ? "Update today's weight" : "How are you today?"}
         </h2>
-        <p className="mt-1 text-sm leading-6 text-brand-50">
+        <p className="mt-1 text-sm leading-6 text-brand-800/80">
           {hasToday
             ? "Saving again replaces today's entry. Only one update is kept per day."
             : "Add your weight in kilograms. Waist, blood pressure and a note are optional."}
@@ -151,7 +151,7 @@ export function PatientDailyUpdateForm({
           ) : null}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div>
           <div>
             <label htmlFor="daily-waist" className="field-label">
               Waist (cm)
@@ -173,9 +173,12 @@ export function PatientDailyUpdateForm({
               <p className="field-error">{errors.waistCm}</p>
             ) : null}
           </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="daily-systolic" className="field-label">
-              BP systolic
+              Systolic (mmHg)
             </label>
             <input
               id="daily-systolic"
@@ -196,7 +199,7 @@ export function PatientDailyUpdateForm({
           </div>
           <div>
             <label htmlFor="daily-diastolic" className="field-label">
-              BP diastolic
+              Diastolic (mmHg)
             </label>
             <input
               id="daily-diastolic"

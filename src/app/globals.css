@@ -279,6 +279,23 @@
   }
 
   /* --- portal chrome ---------------------------------------------------- */
+  .portal-theme .field-input::placeholder {
+    color: #7d6772;
+    opacity: 1;
+  }
+
+  .portal-theme .btn,
+  .portal-theme .btn-primary,
+  .portal-theme .btn-secondary {
+    min-height: 2.75rem;
+  }
+
+  .portal-theme .portal-header a {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+  }
+
   .portal-theme .portal-header {
     position: relative;
     overflow: hidden;
@@ -349,6 +366,32 @@
 
   .portal-theme [data-mood="quiet"] .card {
     box-shadow: 0 1px 2px rgb(78 38 48 / 0.04);
+  }
+
+
+  /* --- portal navigation + dashboard surfaces --------------------------- */
+  .portal-theme .portal-bottomnav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+    display: flex;
+    border-top: 1px solid var(--portal-hairline);
+    background-color: rgb(255 252 249 / 0.94);
+    padding-bottom: env(safe-area-inset-bottom);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -12px 30px -24px rgb(78 38 48 / 0.5);
+  }
+
+  .portal-theme .portal-hero {
+    background-image:
+      radial-gradient(120% 90% at 100% 0%, rgb(249 222 215 / 0.55) 0%, rgb(255 252 249 / 0) 60%),
+      linear-gradient(180deg, #fffcf9 0%, #fffdfb 100%);
+  }
+
+  .portal-theme .portal-next {
+    background-image: linear-gradient(135deg, #fffcf9 0%, #fdf1ec 100%);
   }
 
   /* decorative petals: headers, empty states, celebrations only */

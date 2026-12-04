@@ -1567,6 +1567,8 @@ model Notification {
   template    NotificationTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
   @@unique([clinicId, dedupeKey])
+  @@index([clinicId, patientId, createdAt])
+  @@index([clinicId, patientId, readAt])
   @@index([clinicId, recipientUserId, readAt])
   @@index([clinicId, status])
   @@index([clinicId, createdAt])

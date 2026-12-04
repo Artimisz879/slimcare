@@ -23,9 +23,7 @@ export default function PatientPortalLayout({
         <PortalSprig className="pointer-events-none absolute -top-2 right-[-18px] h-32 w-32 opacity-70" />
         <div className="relative mx-auto flex h-16 w-full max-w-2xl items-center justify-between px-4">
           <BrandMark />
-          <span className="portal-pill px-3 py-1 text-[10px] font-semibold uppercase">
-            Patient portal
-          </span>
+
         </div>
       </header>
       <main className="mx-auto w-full max-w-2xl px-4 py-6 pb-24 sm:py-8">

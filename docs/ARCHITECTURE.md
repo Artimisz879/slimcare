@@ -129,7 +129,7 @@ src/
 ├─ components/                ui, dashboard, patients, forms, consultations, shared
 ├─ modules/                   authentication, clinics, patients, intake,
 │                             consultations, progress, activities, documents, appointments,
-│                             subscriptions, reporting
+│                             notifications, jobs, subscriptions, reporting
 ├─ lib/                       auth, database, security, validation, storage,
 │                             email, jobs, utilities
 ├─ prisma/                    schema.prisma, migrations/, seed.ts
@@ -152,7 +152,10 @@ docs/                         ARCHITECTURE, DATABASE, SECURITY, API, DEPLOYMENT,
 | `subscriptions` | Plans, subscriptions, usage limits, billing abstraction and sandbox |
 | `reporting` | Report queries, PDF rendering, export audit |
 
-Extensions justified by the requirements: `modules/platform` (super-admin use cases) and `lib/jobs` + `lib/email` (notifications). `audit_logs`, `access_logs` and `security_events` are written by `lib/security/audit.ts`.
+Extensions justified by the requirements: `modules/platform` (super-admin use cases),
+`modules/jobs` (durable, database-backed queue executed by `POST /api/internal/jobs/run`
+or `scripts/run-jobs.ts`) and `modules/notifications` (in-app inbox only — no WhatsApp,
+SMS or email, per the owner's decision). `audit_logs`, `access_logs` and `security_events` are written by `lib/security/audit.ts`.
 
 ## 6. Data model overview
 

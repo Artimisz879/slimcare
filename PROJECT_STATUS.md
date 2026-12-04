@@ -491,3 +491,50 @@ All measured routes are below the 400 ms p-max target. Perf script: `node script
   (file edited after it was applied, schema identical). The checksum row was updated to
   match the committed file so `migrate dev` stops reporting drift; the diff between the
   live schema and the committed schema was empty apart from the new activity table.
+
+## PHASE 10D — Patient IA (Today / Progress / Plan / Profile) + appointments + in-app notifications (branch `feature/slimcare-patient-wellness`, 2026-12-04)
+
+### What shipped
+- **Navigation rebuilt** around the four patient destinations from the brief: Today,
+  My Progress, My Plan, Profile. Bottom navigation on mobile (44px targets), pill nav
+  from `sm` up. Legacy `/portal?tab=progress|clinic|profile` links redirect to the new
+  routes so old bookmarks keep working.
+- **Today** rebuilt as a decision screen: time-aware greeting in clinic timezone,
+  weight hero with goal ring (`% of goal`, honest empty state), weekly-average and
+  streak cards, check-in form, today's activities, next appointment, milestones,
+  doctor note, recent updates.
+- **My Progress** is its own route: real `progress_records` only, chart + full history.
+- **My Plan** is the appointment calendar: month grid in clinic timezone, day details,
+  upcoming/past lists, appointment detail page. Follow-up *recommendations* stay
+  labelled as recommendations, never as bookings.
+- **Profile** now owns My Clinic: details, goal, clinic + doctor, timezone, the
+  recommendation note, registration answers (read-only), password form.
+- **Appointments module** (`src/modules/appointments`): staff create/reschedule/cancel
+  with permission checks, tenant-scoped reads, audit rows, UTC storage + wall-clock
+  conversion (`Asia/Kuala_Lumpur` default, DST-safe helper).
+- **In-app notifications** (`src/modules/notifications`): created on booking, move and
+  cancellation; unread counter on Today; inbox at `/portal/notifications` with
+  read tracking. No WhatsApp/SMS/email, per the owner's decision.
+- **Reminder jobs** (`src/modules/jobs`): `appointment.reminder` scheduled 24h ahead,
+  dedupe key per appointment + start instant, idempotent claim/complete, executed by
+  `POST /api/internal/jobs/run` (bearer `INTERNAL_JOB_SECRET`) or
+  `npx tsx scripts/run-jobs.ts` locally.
+- **Clinic appointments page** replaces the PhasePage placeholder: 90-day list,
+  booking form, move/cancel controls.
+- Migration `20261208_appointments-notifications`: notification inbox index only
+  (existing `notifications` and `jobs` tables were reused, no new tables).
+
+### Verification (local)
+- `npx vitest run`: **255 passed / 31 files**.
+- `tsc --noEmit`, `eslint`, `next build`: clean.
+- Browser sweep (Playwright, real patient session): `/portal`, `/portal/progress`,
+  `/portal/plan`, `/portal/notifications`, `/portal/profile`, `/portal/activities`
+  return 200 at 360/375/390/430/768/1280 with zero horizontal overflow and no console
+  errors. All interactive controls measure ≥44px tall; calendar day cells are 43–52px
+  wide by ≥44px tall (7-column mobile grid).
+
+### Notes / limitations
+- Reminders need the host to call the job endpoint on a schedule; the deployment
+  checklist documents the cron entry. Until that exists, no reminder fires (the code
+  never pretends it did).
+- Not deployed yet. Branch only.
