@@ -3,7 +3,7 @@
 Read this first, then verify, then continue. Do not re-do completed work.
 
 ## State snapshot
-- Repo: C:\Users\style\slimcare (branch main, clean tree). Remote: https://github.com/Artimisz879/slimcare (PUBLIC, pushed to 1538b8d).
+- Repo: C:\Users\style\slimcare (branch main, clean tree). Remote: https://github.com/Artimisz879/slimcare (PUBLIC; main @ 6215707, feat/activity-library @ 5a733dd).
 - Stack: Next.js 16 App Router (cacheComponents on), TS, Tailwind, Prisma 7 (adapter-pg, generated client src/generated), PostgreSQL, bcryptjs, Recharts. 48 models, 29 test files / 240 tests (all green), tsc clean, build clean.
 - Verify first: `npm test && npx tsc --noEmit && npm run build` (expect 240/29 green); `curl https://slimcare.artimisz.my/login` (expect 200); `ssh moonbeam 'systemctl is-active slimcare'`.
 - Branches: `main` = patient theme merged (`6215707`); `feat/activity-library` = Activity Library, awaiting owner phone review before merge.
