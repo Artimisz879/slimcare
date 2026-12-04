@@ -51,7 +51,7 @@ export function PatientDailyUpdateForm({
       <button
         type="button"
         aria-expanded={expanded}
-        aria-controls="daily-checkin-fields"
+        aria-controls={expanded ? "daily-checkin-fields" : undefined}
         onClick={() => setExpanded((value) => !value)}
         className="portal-checkin-toggle flex w-full items-center gap-3 px-4 py-4 text-left transition sm:px-5 sm:py-5"
       >
