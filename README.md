@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SlimCare
 
-## Getting Started
+Multi-tenant healthcare SaaS for Malaysian weight-management clinics: patient
+registration by QR, clinical records, progress monitoring, and a patient portal.
 
-First, run the development server:
+Two experiences, deliberately different:
+
+- **Clinic workspace** (`/c/<clinic-slug>`) — staff and doctors, teal professional UI.
+- **Patient portal** (`/portal`) — mobile-first wellness UI: Today, My Progress, My Plan,
+  Profile.
+
+## Stack
+
+Next.js 16 (App Router, server components first) · React 19 · TypeScript · Tailwind 4 ·
+Prisma 7 · PostgreSQL 17 · Recharts · Zod · Vitest · custom sessions (staff and patient
+are separate boundaries).
+
+## Running locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+npx prisma migrate deploy      # forward-only
+npm run dev                    # http://localhost:3000
+# or a production build
+npm run build && npx next start -p 3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The demo dataset (`scripts/seed-demo.ts`) creates two clinics and known logins:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Role | URL | Sign-in |
+| --- | --- | --- |
+| Platform admin | `/platform/login` | `admin@slimcare.local` |
+| Clinic admin | `/login` | `admin@halo.test` |
+| Doctor | `/login` | `doctor@halo.test` |
+| Patient | `/portal/login` | phone `0123456702` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Demo password: `Slimcare2026!` (seeded accounts only).
 
-## Learn More
+## Patient portal
 
-To learn more about Next.js, take a look at the following resources:
+| Route | Purpose |
+| --- | --- |
+| `/portal` | Today: greeting, weight + goal ring, check-in, activities, next appointment, milestones |
+| `/portal/progress` | Charts and full measurement history (real records only) |
+| `/portal/plan` | Appointment calendar (month grid, day details, upcoming/past) |
+| `/portal/plan/activities` | General activity library + detail pages |
+| `/portal/notifications` | In-app inbox with unread state |
+| `/portal/profile` | Details, goal, My Clinic, registration answers, sign-in method |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Registration: `/register/<token>` from the clinic QR — full name, IC, phone and privacy
+consent only. Clinical intake stays with staff (`?form=clinical` still opens the
+builder-driven form).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Patient sign-in is being moved to Google (OIDC + PKCE). It activates when
+`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `APP_BASE_URL` are set; the callback is
+`<APP_BASE_URL>/portal/auth/google/callback`. Until then the phone+password form remains
+and the UI says Google is not configured.
 
-## Deploy on Vercel
+## Appointments and reminders
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Staff create/move/cancel appointments in the clinic workspace; the patient calendar,
+next-appointment card and in-app notifications follow automatically. Reminders are rows
+in `jobs` executed by `POST /api/internal/jobs/run` (bearer `INTERNAL_JOB_SECRET`) or
+`npm run jobs:run` locally — see `docs/DEPLOYMENT.md` for the cron entry.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Quality gates
+
+```bash
+npm test                 # vitest unit + integration (real database)
+npx tsc --noEmit
+npm run lint
+npx prisma validate
+npm run build
+npm run e2e              # browser smoke (needs a running server)
+```
+
+## Documentation
+
+- `docs/ARCHITECTURE.md` — modules, boundaries, data flow
+- `docs/SECURITY.md` — session boundaries, tenant isolation, IC/PDPA handling, OAuth
+- `docs/DEPLOYMENT.md` — release, rollback, cron, preview environments
+- `PROJECT_STATUS.md` — phase log with verification evidence
+- `HANDOVER.md` — current branch/deploy state

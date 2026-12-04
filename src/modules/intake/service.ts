@@ -323,7 +323,7 @@ function buildSections(
   return [...seen.values()];
 }
 
-function consentFromSettings(settings: unknown): ConsentNotice | null {
+export function consentFromSettings(settings: unknown): ConsentNotice | null {
   return parseFormSettings(settings).consent;
 }
 
@@ -457,7 +457,7 @@ function answersByKeyFromRows(
   return map;
 }
 
-interface PatientDemographics {
+export interface PatientDemographics {
   fullName: string;
   normalizedName: string;
   idType: IdentificationType | null;
@@ -475,7 +475,7 @@ interface PatientDemographics {
   postcode: string | null;
 }
 
-function demographicsFromAnswers(values: Map<string, AnswerValue>): PatientDemographics {
+export function demographicsFromAnswers(values: Map<string, AnswerValue>): PatientDemographics {
   const fullName = asText(values.get("full_name"))?.trim() ?? "";
   return {
     fullName,
@@ -496,7 +496,7 @@ function demographicsFromAnswers(values: Map<string, AnswerValue>): PatientDemog
   };
 }
 
-async function allocatePatientCode(
+export async function allocatePatientCode(
   tx: Prisma.TransactionClient,
   clinicId: string,
 ): Promise<string> {
@@ -510,7 +510,7 @@ async function allocatePatientCode(
   return `${counter.patientCodePrefix}-${String(counter.nextPatientNumber - 1).padStart(6, "0")}`;
 }
 
-async function createPatientFromDemographics(
+export async function createPatientFromDemographics(
   tx: Prisma.TransactionClient,
   input: {
     clinicId: string;
@@ -556,7 +556,7 @@ async function createPatientFromDemographics(
   return patient;
 }
 
-async function grantPrivacyConsent(
+export async function grantPrivacyConsent(
   tx: Prisma.TransactionClient,
   input: {
     clinicId: string;

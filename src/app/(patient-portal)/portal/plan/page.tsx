@@ -6,10 +6,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Footprints,
   MapPin,
   Stethoscope,
 } from "lucide-react";
+import { PlanTabs } from "@/components/portal/plan-tabs";
 import { PortalNav } from "@/components/portal/portal-nav";
 import { loadPatientPageContext } from "@/lib/auth/patient-guards";
 import { clinicDateOnly } from "@/modules/portal/daily";
@@ -178,17 +178,7 @@ async function PlanContent({
 
       <PortalNav active="plan" />
 
-      <div className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-slate-200 bg-white/80 p-1 text-xs font-semibold">
-        <span className="flex min-h-10 items-center justify-center rounded-full bg-brand-50 text-brand-800">
-          Appointments
-        </span>
-        <Link
-          href="/portal/activities"
-          className="flex min-h-10 items-center justify-center gap-1.5 rounded-full text-slate-500"
-        >
-          <Footprints className="h-3.5 w-3.5" aria-hidden="true" /> Activities
-        </Link>
-      </div>
+      <PlanTabs active="appointments" />
 
       <section className="card mt-4 p-4">
         <div className="flex items-center justify-between gap-2">

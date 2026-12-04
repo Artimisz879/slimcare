@@ -538,3 +538,44 @@ All measured routes are below the 400 ms p-max target. Perf script: `node script
   checklist documents the cron entry. Until that exists, no reminder fires (the code
   never pretends it did).
 - Not deployed yet. Branch only.
+
+## PHASE 10E — My Plan tabs, simplified registration, Google sign-in (branch `feature/slimcare-patient-wellness`, 2026-12-05)
+
+### What shipped
+- **Activity library moved inside My Plan**: `/portal/plan` (Appointments) and
+  `/portal/plan/activities` (library + detail) share one segmented control, so the
+  four-destination IA now matches the brief exactly. Old `/portal/activities` URLs
+  redirect, so bookmarks and notifications keep working.
+- **Public registration simplified** to full name, IC, phone and a required privacy
+  consent (`/register/<token>`). It creates or matches the patient record, records
+  consent, consumes one use of the token and hands the browser a 30-minute encrypted
+  claim that Google sign-in converts into a real account. Clinical intake is untouched
+  and still reachable for staff workflows at `?form=clinical`.
+- **Malaysian IC validation** (`modules/patients/ic.ts`): shape + real calendar date,
+  normalisation, formatting and masking; never logged, never in URLs.
+- **Google-only patient sign-in** (OIDC authorization code + PKCE, `jose`):
+  `/portal/auth/google/start` and `/portal/auth/google/callback`, encrypted state/nonce/
+  verifier cookie, JWKS verification with issuer/audience/expiry/nonce checks, verified
+  email required, identity keyed on `sub`, one identity per patient per clinic, cross-
+  clinic sign-in impossible. Legacy patients link from Profile (`?mode=link`).
+- Migration `20261209_patient-identities` (`patient_identities` + provider enum).
+- `docs/SECURITY.md` (new), `docs/DEPLOYMENT.md` (cron + preview rules), rewritten
+  README, `npm run e2e` browser smoke.
+
+### Verification
+- `npx vitest run`: see the final gate run below — unit tests cover IC validation, PKCE,
+  authorization URL, ID-token verification (wrong nonce / audience / issuer / expiry /
+  unverified email / foreign key), code exchange, sealed state cookies, and Google
+  account linking against the real database (cross-clinic, duplicate, suspended).
+- `npm run e2e`: 22 checks — staff, platform admin and patient sign-in, all six portal
+  routes at 390px, 360px overflow check, calendar grid, plan tabs, library, zero console
+  errors.
+- `tsc --noEmit`, `eslint`, `next build`: clean.
+
+### Blocked / external
+- **Real Google login cannot be verified here**: no `GOOGLE_CLIENT_ID` /
+  `GOOGLE_CLIENT_SECRET` in this environment. The code path is tested against a locally
+  generated key set; the owner must create an OAuth client with redirect URI
+  `<APP_BASE_URL>/portal/auth/google/callback` before this is called production-ready.
+- Clinic-issued single-use linking codes (second migration option) are not built; the
+  in-session link flow is.

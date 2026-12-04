@@ -66,7 +66,7 @@ export async function addActivityAction(formData: FormData): Promise<void> {
   }
 
   revalidatePath("/portal");
-  revalidatePath("/portal/activities");
+  revalidatePath("/portal/plan/activities");
   redirect(withNotice(back, result.message));
 }
 
@@ -99,6 +99,6 @@ export async function setActivityStatusAction(formData: FormData): Promise<void>
   }
 
   revalidatePath("/portal");
-  revalidatePath("/portal/activities");
+  revalidatePath("/portal/plan/activities");
   redirect(withNotice(back, result.message));
 }

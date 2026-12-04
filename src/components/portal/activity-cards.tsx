@@ -64,7 +64,7 @@ export function TodayActivityCard({
           </h2>
         </div>
         <Link
-          href="/portal/activities"
+          href="/portal/plan/activities"
           className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-brand-700"
         >
           Library <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -190,7 +190,7 @@ export function ActivityCard({
   return (
     <li className="card flex flex-col gap-3 p-4">
       <Link
-        href={`/portal/activities/${activity.key}`}
+        href={`/portal/plan/activities/${activity.key}`}
         className="flex items-start gap-3"
       >
         <ActivityIllustration
@@ -210,7 +210,7 @@ export function ActivityCard({
       </Link>
       <div className="flex items-center justify-between gap-2">
         <Link
-          href={`/portal/activities/${activity.key}`}
+          href={`/portal/plan/activities/${activity.key}`}
           className="inline-flex min-h-11 items-center text-[11px] font-semibold text-brand-700 underline-offset-4 hover:underline"
         >
           How to do it

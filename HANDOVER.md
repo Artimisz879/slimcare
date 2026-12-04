@@ -42,3 +42,16 @@ PARTIAL/NONE: Playwright/Phase-8 QA never run; Phase 9 docs partial; patient fil
 2) ~~Activity Library~~ DONE on `feat/activity-library` (not merged): 45 curated activities in `src/modules/activities/catalog.ts`, 1 table `patient_activities` (unique per patient/activity/day + composite tenant FK), `/portal/activities`, `/portal/activities/[key]`, Today card, 38 new tests. Owner reviews phone screenshots BEFORE merge; no deploy yet.
 3) Phase 8: Playwright e2e (browser tool in Hermes is currently broken on this host — playwright-core + ms-playwright chromium works: install to a scratch dir, launch `chromium-1255/chrome-win64/chrome.exe`), field-renderer tests, tenant isolation suite.
 4) Phase 9: DEPLOYMENT.md, password rotation, SMTP wiring.
+
+
+## Update — 2026-12-05 (branch `feature/slimcare-patient-wellness`)
+
+- Phase 10D (IA + appointments + notifications + jobs) and 10E (My Plan tabs, simplified
+  registration, Google sign-in) are complete on this branch, pushed to origin.
+- Gates: 289/289 vitest, `tsc`, `eslint`, `next build`, `npm run e2e` (22 checks) — all green.
+- Migrations applied locally: `20261208_appointments-notifications`,
+  `20261209_patient-identities`.
+- Not deployed. Live `slimcare.artimisz.my` still serves the previous build.
+- External blocker: Google OAuth client (Client ID + Secret, redirect
+  `<APP_BASE_URL>/portal/auth/google/callback`). Without it the portal keeps the
+  phone+password form and says so.

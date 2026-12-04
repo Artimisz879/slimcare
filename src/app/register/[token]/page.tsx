@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { PatientIdentityForm } from "@/components/intake/patient-identity-form";
 import { PublicRegistrationForm } from "@/components/intake/public-registration-form";
+import { isGoogleSignInConfigured } from "@/modules/authentication/google";
 import { getPublicIntakeForm } from "@/modules/intake/service";
 
 export const metadata: Metadata = {
@@ -67,11 +69,16 @@ function PublicFallback() {
 
 async function RegistrationPageContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
   const { token } = await params;
+  const rawSearch = await searchParams;
+  const wantsClinicalForm =
+    (Array.isArray(rawSearch.form) ? rawSearch.form[0] : rawSearch.form) === "clinical";
   const result = await getPublicIntakeForm(token);
 
   if (!result.ok) {
@@ -113,6 +120,18 @@ async function RegistrationPageContent({
     );
   }
 
+  if (!wantsClinicalForm) {
+    return (
+      <PatientIdentityForm
+        token={token}
+        clinicName={result.clinic.name}
+        consentTitle={result.form.consent.title}
+        consentText={result.form.consent.text ?? null}
+        googleEnabled={isGoogleSignInConfigured()}
+      />
+    );
+  }
+
   return (
     <PublicRegistrationForm
       token={token}
@@ -130,12 +149,14 @@ async function RegistrationPageContent({
 
 export default function RegisterPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
     <Suspense fallback={<PublicFallback />}>
-      <RegistrationPageContent params={params} />
+      <RegistrationPageContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

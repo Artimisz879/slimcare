@@ -7,6 +7,8 @@ import { formatAnswer, formatDateTime } from "@/components/portal/format";
 import { PatientGoalForm } from "@/components/portal/patient-goal-form";
 import { PatientPasswordForm } from "@/components/portal/patient-password-form";
 import { PortalNav } from "@/components/portal/portal-nav";
+import { getGoogleLinkStatus } from "@/modules/authentication/patient-google";
+import { isGoogleSignInConfigured } from "@/modules/authentication/google";
 import { loadPatientPageContext } from "@/lib/auth/patient-guards";
 import {
   getPortalClinicInfo,
@@ -22,10 +24,12 @@ export const metadata: Metadata = {
 async function ProfileContent() {
   const auth = await loadPatientPageContext();
   const ctx = portalContextFromAuth(auth);
-  const [profile, clinic] = await Promise.all([
+  const [profile, clinic, google] = await Promise.all([
     getPortalProfile(ctx),
     getPortalClinicInfo(ctx),
+    getGoogleLinkStatus(ctx.patientId),
   ]);
+  const googleEnabled = isGoogleSignInConfigured();
 
   return (
     <div>
@@ -156,6 +160,37 @@ async function ProfileContent() {
                 ))}
               </dl>
             </div>
+          )}
+        </section>
+
+        <section className="card p-5">
+          <SectionHeading
+            icon={ShieldCheck}
+            title="Sign-in method"
+            description="How you open this portal."
+          />
+          {google.linked ? (
+            <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs leading-5 text-emerald-900">
+              Google is linked{google.email ? ` (${google.email})` : ""}. Use
+              &ldquo;Continue with Google&rdquo; next time.
+            </p>
+          ) : googleEnabled ? (
+            <>
+              <p className="mt-4 text-xs leading-5 text-slate-600">
+                Link your Google account so you can sign in without a password.
+              </p>
+              <a
+                href="/portal/auth/google/start?mode=link"
+                className="btn-secondary mt-3 inline-flex min-h-11 items-center"
+              >
+                Link Google account
+              </a>
+            </>
+          ) : (
+            <p className="mt-4 text-xs leading-5 text-slate-500">
+              Google sign-in is not enabled for this installation yet. Your phone number
+              and password remain the way in.
+            </p>
           )}
         </section>
 

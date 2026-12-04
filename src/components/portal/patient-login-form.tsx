@@ -4,11 +4,38 @@ import { useActionState } from "react";
 import { patientLoginAction } from "@/modules/portal/actions";
 import { initialPortalFormState } from "@/modules/portal/form-state";
 
-export function PatientLoginForm() {
+const OAUTH_ERROR_COPY: Record<string, string> = {
+  google_not_configured: "Google sign-in is not configured for this installation yet.",
+  google_cancelled: "Google sign-in was cancelled.",
+  state_mismatch: "That sign-in link expired. Please try again.",
+  claim_expired: "Your registration session expired. Scan the clinic QR code again.",
+  missing_code: "Google did not return a sign-in code. Please try again.",
+  exchange_failed: "Google rejected the sign-in. Please try again.",
+  missing_id_token: "Google did not return an identity. Please try again.",
+  invalid_id_token: "We could not verify that Google account. Please try again.",
+  unverified_email: "Use a Google account with a verified email address.",
+  already_linked: "That Google account is already linked to another patient record.",
+  account_not_found: "No portal account is linked to that Google account yet. Ask your clinic.",
+  account_suspended: "This portal account is not active. Please contact your clinic.",
+  patient_not_found: "We could not find your patient record. Please contact your clinic.",
+  signin_failed: "Sign-in failed. Please try again or contact your clinic.",
+  google_failed: "Google sign-in could not be completed. Please try again.",
+};
+
+export function PatientLoginForm({
+  googleEnabled = false,
+  errorCode = null,
+  notice = null,
+}: {
+  googleEnabled?: boolean;
+  errorCode?: string | null;
+  notice?: string | null;
+}) {
   const [state, formAction, pending] = useActionState(
     patientLoginAction,
     initialPortalFormState,
   );
+  const oauthError = errorCode ? (OAUTH_ERROR_COPY[errorCode] ?? "Sign-in failed. Please try again.") : null;
   const phoneError = state.fieldErrors?.phone;
   const passwordError = state.fieldErrors?.password;
 
@@ -18,9 +45,37 @@ export function PatientLoginForm() {
         Sign in to your health portal
       </h1>
       <p className="mt-2 text-sm leading-6 text-slate-600">
-        Use the phone number from your clinic registration and the password you
-        created.
+        {googleEnabled
+          ? "Continue with the Google account you registered with."
+          : "Use the phone number from your clinic registration and the password you created."}
       </p>
+
+      {notice ? (
+        <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900">
+          {notice}
+        </p>
+      ) : null}
+
+      {oauthError ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+        >
+          {oauthError}
+        </p>
+      ) : null}
+
+      {googleEnabled ? (
+        <>
+          <a href="/portal/auth/google/start" className="btn-primary mt-5 w-full">
+            Continue with Google
+          </a>
+          <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">
+            Registered before Google sign-in existed? Sign in below, then link Google
+            from your Profile.
+          </p>
+        </>
+      ) : null}
 
       {state.status === "error" && state.message ? (
         <div

@@ -490,6 +490,7 @@ model Clinic {
   patientUpdateTokens   PatientUpdateToken[]
   patientLoginAccounts  PatientLoginAccount[]
   patientActivities     PatientActivity[]
+  patientIdentities     PatientIdentity[]
   supportAccessGrants   SupportAccessGrant[]
   auditLogs             AuditLog[]
   accessLogs            AccessLog[]
@@ -965,6 +966,7 @@ model Patient {
   notifications         Notification[]
   updateTokens          PatientUpdateToken[]
   loginAccount          PatientLoginAccount?
+  identities            PatientIdentity[]
   activities            PatientActivity[]
   auditLogs             AuditLog[]
   accessLogs            AccessLog[]
@@ -1751,4 +1753,33 @@ model Job {
   @@index([status, runAt])
   @@index([clinicId, status])
   @@map("jobs")
+}
+
+/// External identity provider account bound to one clinic patient. The same
+/// Google account may legitimately serve patients at two clinics, so the unique
+/// key includes clinic_id and lookups by (provider, subject) return a list.
+model PatientIdentity {
+  id            String           @id @default(uuid()) @db.Uuid
+  clinicId      String           @map("clinic_id") @db.Uuid
+  patientId     String           @map("patient_id") @db.Uuid
+  provider      IdentityProvider @default(GOOGLE)
+  /// Provider-stable subject (`sub` claim). Never an email address.
+  subject       String
+  email         String?
+  emailVerified Boolean          @default(false) @map("email_verified")
+  linkedAt      DateTime         @default(now()) @map("linked_at") @db.Timestamptz(6)
+  lastLoginAt   DateTime?        @map("last_login_at") @db.Timestamptz(6)
+  revokedAt     DateTime?        @map("revoked_at") @db.Timestamptz(6)
+
+  clinic  Clinic  @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject, clinicId])
+  @@index([clinicId, patientId])
+  @@index([subject])
+  @@map("patient_identities")
+}
+
+enum IdentityProvider {
+  GOOGLE
 }
