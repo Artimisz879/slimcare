@@ -21,12 +21,12 @@ export default function PatientPortalLayout({
           className="portal-petal top-[-38px] left-[-24px] h-28 w-28 rotate-[18deg]"
         />
         <PortalSprig className="pointer-events-none absolute -top-2 right-[-18px] h-32 w-32 opacity-70" />
-        <div className="relative mx-auto flex h-16 w-full max-w-2xl items-center justify-between px-4">
+        <div className="relative mx-auto flex h-16 w-full max-w-3xl items-center justify-between px-4">
           <BrandMark />
 
         </div>
       </header>
-      <main className="mx-auto w-full max-w-2xl px-4 py-6 pb-24 sm:py-8">
+      <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-28 sm:px-6 sm:py-10">
         {children}
       </main>
     </div>
