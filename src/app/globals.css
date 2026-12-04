@@ -108,3 +108,274 @@
     animation: none;
   }
 }
+
+/* Confetti petals take their colours from the portal palette, never hardcoded. */
+.confetti-piece:nth-child(3n + 1) {
+  background-color: var(--color-brand-600);
+}
+.confetti-piece:nth-child(3n + 2) {
+  background-color: var(--color-brand-300);
+}
+.confetti-piece:nth-child(3n) {
+  background-color: var(--color-sage-400);
+}
+
+/* ===========================================================================
+   PATIENT PORTAL THEME — token layer (patient scope only)
+
+   Tailwind v4 utilities read these same --color-* variables at runtime, so
+   remapping the scale inside .portal-theme re-skins every portal utility
+   (text-slate-900, bg-brand-600, border-slate-200, …) without editing clinic
+   or platform markup. Clinic (teal) and platform surfaces never match the
+   .portal-theme ancestor, so they are untouched.
+
+   Contrast (WCAG AA, measured): ink #33222a on cream 14.1:1 · body #7a5d64
+   on cream 5.5:1 · rose CTA #a93f58 on cream 5.6:1 · white on rose 5.9:1 ·
+   sage #4f7a63 on cream 4.6:1. Pastels are surfaces only, never text.
+=========================================================================== */
+.portal-theme {
+  color-scheme: light;
+
+  --color-canvas: #fdf7f2;
+  --color-surface: #fffcf9;
+  --color-ink: #33222a;
+
+  /* brand scale → rose / blush */
+  --color-brand-50: #fdf1ec;
+  --color-brand-100: #f9ded7;
+  --color-brand-200: #f3c6bb;
+  --color-brand-300: #e9a79b;
+  --color-brand-400: #d97f7c;
+  --color-brand-500: #c55c69;
+  --color-brand-600: #a93f58;
+  --color-brand-700: #8c3248;
+  --color-brand-800: #6d2a3c;
+  --color-brand-900: #552132;
+  --color-brand-950: #33131e;
+
+  /* neutrals → warm rose-cast greys */
+  --color-slate-50: #fdf8f4;
+  --color-slate-100: #f9ece6;
+  --color-slate-200: #f0ddd6;
+  --color-slate-300: #e2c8c0;
+  --color-slate-400: #b79a9e;
+  --color-slate-500: #7a5d64;
+  --color-slate-600: #664a51;
+  --color-slate-700: #4f353c;
+  --color-slate-800: #402a30;
+  --color-slate-900: #33222a;
+  --color-slate-950: #21151a;
+
+  /* positive states → soft sage */
+  --color-sage-400: #9fb8a6;
+  --color-emerald-50: #f3f8f3;
+  --color-emerald-200: #d3e6d6;
+  --color-emerald-700: #436954;
+  --color-emerald-800: #375440;
+  --color-emerald-900: #2b4433;
+
+  /* errors and warnings stay distinct from the rose CTA */
+  --color-rose-50: #fbeef0;
+  --color-rose-200: #f1ccd3;
+  --color-rose-300: #e6b0ba;
+  --color-rose-600: #a12b42;
+  --color-rose-700: #8a2338;
+  --color-rose-800: #70202f;
+  --color-rose-900: #571a26;
+  --color-amber-50: #fef7ea;
+  --color-amber-200: #f2e0bd;
+  --color-amber-400: #f0b3ab;
+  --color-amber-500: #d9737f;
+  --color-amber-900: #7a5a24;
+  --color-orange-500: #c9576f;
+
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgb(78 38 48 / 0.05),
+    0 24px 48px -32px rgb(78 38 48 / 0.32);
+
+  --portal-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
+    "Times New Roman", serif;
+  --portal-hairline: #f2e2da;
+
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(
+    120% 52% at 50% 0%,
+    #fdf0ea 0%,
+    rgb(253 247 242 / 0.6) 55%,
+    rgb(253 247 242 / 0) 100%
+  );
+  color: var(--color-ink);
+}
+
+.portal-theme ::selection {
+  background-color: var(--color-brand-200);
+  color: var(--color-brand-950);
+}
+
+@layer components {
+  .portal-theme .card {
+    border-color: var(--portal-hairline);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .portal-theme .btn-primary {
+    border-radius: 999px;
+    background-image: linear-gradient(
+      135deg,
+      var(--color-brand-500) 0%,
+      var(--color-brand-700) 100%
+    );
+    box-shadow: 0 12px 26px -14px rgb(140 50 72 / 0.6);
+    letter-spacing: 0.01em;
+    transition:
+      filter 180ms ease,
+      box-shadow 180ms ease,
+      transform 180ms ease;
+  }
+
+  .portal-theme .btn-primary:hover:not(:disabled) {
+    filter: saturate(1.06) brightness(1.04);
+    box-shadow: 0 16px 30px -14px rgb(140 50 72 / 0.62);
+  }
+
+  .portal-theme .btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .portal-theme .btn-secondary {
+    border-color: var(--color-slate-200);
+    border-radius: 999px;
+    background-color: var(--color-slate-50);
+    color: var(--color-slate-700);
+  }
+
+  .portal-theme .field-label {
+    color: var(--color-slate-600);
+    letter-spacing: 0.01em;
+  }
+
+  .portal-theme .field-input {
+    border-color: var(--color-slate-200);
+    border-radius: 0.9rem;
+    background-color: #fffdfb;
+  }
+
+  .portal-theme .field-input:focus {
+    border-color: var(--color-brand-400);
+  }
+
+  .portal-theme h1,
+  .portal-theme .portal-hello {
+    font-family: var(--portal-display);
+    letter-spacing: -0.015em;
+  }
+
+  .portal-theme h2 {
+    font-family: var(--portal-display);
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+
+  /* --- portal chrome ---------------------------------------------------- */
+  .portal-theme .portal-header {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--portal-hairline);
+    background-image: linear-gradient(
+      180deg,
+      #fdf0ea 0%,
+      rgb(253 247 242 / 0.85) 70%,
+      rgb(253 247 242 / 0) 100%
+    );
+  }
+
+  .portal-theme .portal-pill {
+    border: 1px solid var(--color-brand-100);
+    border-radius: 999px;
+    background-color: rgb(255 252 249 / 0.85);
+    color: var(--color-brand-700);
+    letter-spacing: 0.08em;
+  }
+
+  .portal-theme .portal-tabs {
+    border-color: var(--portal-hairline);
+    border-radius: 999px;
+    background-color: rgb(255 252 249 / 0.9);
+    box-shadow: 0 1px 2px rgb(78 38 48 / 0.04);
+  }
+
+  .portal-theme .portal-tabs a[aria-current="page"] {
+    border-radius: 999px;
+    background-image: linear-gradient(
+      135deg,
+      var(--color-brand-50) 0%,
+      var(--color-brand-100) 100%
+    );
+    color: var(--color-brand-800);
+    box-shadow:
+      inset 0 0 0 1px rgb(169 63 88 / 0.14),
+      0 6px 14px -10px rgb(140 50 72 / 0.5);
+  }
+
+  .portal-theme .portal-motif {
+    color: var(--color-brand-400);
+  }
+
+  .portal-theme .portal-bloom {
+    transform-origin: 50% 70%;
+    animation: portal-sway 11s ease-in-out infinite;
+  }
+
+  /* Progress-reactive surfaces. `data-mood` is derived server-side from real
+     records (streak days, weekly delta, quiet status) — never invented. */
+  .portal-theme [data-mood="bloom"] > .card,
+  .portal-theme [data-mood="bloom"] .portal-journey {
+    border-color: #f4d6cb;
+    box-shadow:
+      0 1px 2px rgb(78 38 48 / 0.05),
+      0 26px 52px -34px rgb(169 63 88 / 0.42);
+  }
+
+  .portal-theme [data-mood="bloom"] .portal-journey-bar {
+    background-image: linear-gradient(
+      90deg,
+      var(--color-brand-400) 0%,
+      var(--color-brand-600) 60%,
+      var(--color-sage-400) 100%
+    );
+  }
+
+  .portal-theme [data-mood="quiet"] .card {
+    box-shadow: 0 1px 2px rgb(78 38 48 / 0.04);
+  }
+
+  /* decorative petals: headers, empty states, celebrations only */
+  .portal-theme .portal-petal {
+    position: absolute;
+    border-radius: 999px 999px 999px 0;
+    background-image: linear-gradient(
+      140deg,
+      rgb(243 198 187 / 0.55),
+      rgb(249 222 215 / 0.15)
+    );
+    pointer-events: none;
+  }
+}
+
+@keyframes portal-sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(1.5deg) translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-theme .portal-bloom {
+    animation: none;
+  }
+}

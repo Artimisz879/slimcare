@@ -238,7 +238,7 @@ function JourneyCard({
   }
 
   return (
-    <section className="card p-5">
+    <section className="card portal-journey p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold tracking-wide text-brand-700 uppercase">
@@ -498,6 +498,18 @@ async function PortalContent({
   const fallback = today ?? dashboard.lastMeasurement;
   const hasPatientToday = today?.source === "PATIENT_SELF";
 
+  // Progress-reactive surface state, derived only from recorded data:
+  // bloom = a live streak or a real weekly loss; quiet = the patient has been
+  // away (calmer, zero-guilt surfaces); steady = everything in between.
+  const mood =
+    motivation.streakDays >= 3 ||
+    (motivation.weekly.deltaKg !== null && motivation.weekly.deltaKg <= -0.3)
+      ? "bloom"
+      : dashboard.quietStatus === "quiet_3d" ||
+          dashboard.quietStatus === "long_gap_14d"
+        ? "quiet"
+        : "steady";
+
   // Compare against the latest weight before today's patient row (or against
   // today's staff row when the patient is adding their first self row).
   const todayIndex = today
@@ -545,7 +557,7 @@ async function PortalContent({
           <p className="text-xs font-semibold tracking-wide text-brand-700 uppercase">
             {ctx.clinicName}
           </p>
-          <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="portal-hello mt-1 truncate text-2xl font-semibold tracking-tight text-slate-900">
             Hello, {ctx.patientName.split(" ")[0]}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -555,7 +567,7 @@ async function PortalContent({
         <form action={patientLogoutAction}>
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-600"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             Sign out
@@ -564,7 +576,7 @@ async function PortalContent({
       </div>
 
       <nav
-        className="mt-5 grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-white p-1"
+        className="portal-tabs mt-5 grid grid-cols-4 gap-1 border p-1"
         aria-label="Portal sections"
       >
         {TABS.map((item) => {
@@ -575,9 +587,9 @@ async function PortalContent({
               key={item.key}
               href={`/portal?tab=${item.key}`}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-semibold transition ${
+              className={`flex flex-col items-center gap-1 rounded-full px-1.5 py-2 text-[11px] font-semibold transition ${
                 active
-                  ? "bg-brand-50 text-brand-800"
+                  ? "text-brand-800"
                   : "text-slate-500 hover:bg-slate-50"
               }`}
             >
@@ -588,7 +600,7 @@ async function PortalContent({
         })}
       </nav>
 
-      <div className="mt-5 space-y-5">
+      <div className="portal-mood mt-5 space-y-5" data-mood={mood}>
         {tab === "today" ? (
           <>
             <div className="grid grid-cols-2 gap-2">
