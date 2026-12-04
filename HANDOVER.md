@@ -55,3 +55,22 @@ PARTIAL/NONE: Playwright/Phase-8 QA never run; Phase 9 docs partial; patient fil
 - External blocker: Google OAuth client (Client ID + Secret, redirect
   `<APP_BASE_URL>/portal/auth/google/callback`). Without it the portal keeps the
   phone+password form and says so.
+
+## Preview environment (moonbeam) — 2026-12-05
+
+- URL: https://slimcare.artimisz.my:8443 (HTTP basic auth; hash in
+  `/etc/nginx/.htpasswd-slimcare-preview`). HTTP basic auth keeps an isolated demo
+  off the open internet.
+- Code: `/opt/slimcare-preview/app`, clone of `feature/slimcare-patient-wellness`
+  (git repo, unlike production which is a tarball).
+- DB: `slimcare_preview` on the shared PG 5433 cluster, seeded by `scripts/seed-demo.ts`.
+  Production `slimcare` DB is untouched (no new tables, same patient rows).
+- systemd: `slimcare-preview.service` (node next start on 127.0.0.1:8051,
+  EnvironmentFile `/etc/slimcare/preview.env`).
+- Update: `cd /opt/slimcare-preview/app && git fetch && git checkout <sha> && npm ci --include=dev && npx prisma migrate deploy && NODE_ENV=production npm run build && systemctl restart slimcare-preview`.
+- Pitfalls hit: (1) `NODE_ENV=production` at `npm ci` time skips devDependencies and the
+  Turbopack build dies on `@tailwindcss/turbopack` — install with `--include=dev`;
+  (2) a stale `.next` from a failed build repeats that error — remove `.next` first;
+  (3) `proxy_set_header Host $host` strips the port and Next 16 rejects Server Actions
+  as cross-origin — use `$http_host`; (4) over plain HTTP the Secure session cookie is
+  dropped, so the preview must be served over TLS (8443 with the existing cert).
