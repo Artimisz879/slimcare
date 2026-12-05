@@ -75,6 +75,18 @@ export default function Home() {
           SlimCare is a clinic administration platform. It does not provide medical
           advice or diagnosis.
         </p>
+
+        <nav
+          aria-label="Legal"
+          className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-slate-500"
+        >
+          <Link href="/privacy" className="hover:text-brand-700">
+            Privacy policy
+          </Link>
+          <Link href="/terms" className="hover:text-brand-700">
+            Terms of service
+          </Link>
+        </nav>
       </main>
     </div>
   );
