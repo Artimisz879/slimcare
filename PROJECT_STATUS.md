@@ -596,3 +596,20 @@ Independent QA (two agents: live read-only, preview authenticated) found four de
 
 Waist persistence was re-tested end to end on the preview build: `77.5 kg / 94 cm / patient_self`
 written and read back, so the earlier "unconfirmed" note was a test artefact.
+
+## OPS — domain migration to slimcare.my (2026-12-05)
+
+The product moved off `slimcare.artimisz.my`; SlimCare is a separate company from Artimisz,
+so no link between the two domains remains.
+
+- `slimcare.my` (apex) serves the app: staff `/login`, patient `/portal`, clinic `/c/<slug>`.
+- `www.slimcare.my` 301 → apex; `admin.slimcare.my` serves the same app (`/platform`) from its
+  own vhost so it can be IP-restricted later.
+- `slimcare.artimisz.my` retired: HTTP 410, HTTPS handshake rejected, old LE cert deleted.
+- One LE certificate covers apex + www + admin (expires 2027-03-05, certbot webroot renewal).
+- `/etc/slimcare/slimcare.env`: `APP_URL` and `APP_BASE_URL` both `https://slimcare.my`.
+  Verified live: `/`, `/login`, `/portal/login`, `/platform/login`, `/manifest.webmanifest`,
+  `/sw.js`, `/offline` all 200; `www` returns 301 with the correct `Location`; HSTS present.
+- Session cookies are host-only, so every existing session ended at the switch — expected, no
+  accounts exist outside demo data yet.
+- Google OAuth has NOT been registered yet; register redirect URIs for `slimcare.my` only.

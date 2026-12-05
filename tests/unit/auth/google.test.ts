@@ -66,9 +66,9 @@ describe("google config", () => {
     const config = googleConfigFromEnv({
       GOOGLE_CLIENT_ID: "id.apps.googleusercontent.com",
       GOOGLE_CLIENT_SECRET: "secret",
-      APP_BASE_URL: "https://slimcare.artimisz.my/",
+      APP_BASE_URL: "https://slimcare.my/",
     });
-    expect(config?.redirectUri).toBe("https://slimcare.artimisz.my/portal/auth/google/callback");
+    expect(config?.redirectUri).toBe("https://slimcare.my/portal/auth/google/callback");
   });
 
   it("prefers an explicit GOOGLE_REDIRECT_URI", () => {

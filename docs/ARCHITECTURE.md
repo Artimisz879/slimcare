@@ -218,7 +218,7 @@ Scenario E is satisfied by pinned `form_version_id`, immutable published version
 
 ## 8. Storage, email and job abstractions
 
-Environment is validated at boot (`lib/validation/env.ts`) from `.env.example`; invalid/missing values fail fast with a readable error. Only `NODE_ENV=production` requires S3/SMTP; local defaults are `local` and `console`. `AUTH_SECRET` signs session/reset/MFA material, `SESSION_TTL_HOURS` caps session lifetime, and `APP_URL` builds registration/email links; all three are required outside tests.
+Environment is validated at boot (`lib/validation/env.ts`) from `.env.example`; invalid/missing values fail fast with a readable error. Only `NODE_ENV=production` requires S3/SMTP; local defaults are `local` and `console`. `AUTH_SECRET` signs session/reset/MFA material, `SESSION_TTL_HOURS` caps session lifetime, and `APP_URL` builds registration/email links; all three are required outside tests. `APP_BASE_URL` is the public origin used to derive the Google OAuth redirect URI — it is not interchangeable with `APP_URL`, and when it is missing Google sign-in reports itself unconfigured.
 
 ### 8.1 Storage (`STORAGE_DRIVER=local|s3`)
 

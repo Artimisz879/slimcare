@@ -1,6 +1,20 @@
 # Deployment
 
-Production host: `moonbeam` VPS (`slimcare.artimisz.my`, systemd unit `slimcare`,
+## Domains (since 2026-12-05)
+
+| Host | Serves |
+| --- | --- |
+| `slimcare.my` | The app: patient `/portal`, staff `/login`, clinic `/c/<slug>` |
+| `www.slimcare.my` | 301 → `https://slimcare.my$request_uri` |
+| `admin.slimcare.my` | Platform admin `/platform` (same app, separate vhost so it can be restricted) |
+| `slimcare.artimisz.my` | **Retired** — HTTP 410, HTTPS handshake rejected. The old LE cert was deleted. |
+
+One LE certificate (`/etc/letsencrypt/live/slimcare.my`) covers apex + www + admin.
+nginx vhost: `/etc/nginx/sites-available/slimcare.my`. `APP_URL` **and**
+`APP_BASE_URL` in `/etc/slimcare/slimcare.env` must both point at `https://slimcare.my`
+(`APP_BASE_URL` builds the Google OAuth redirect URI; without it Google sign-in stays off).
+
+Production host: `moonbeam` VPS (`slimcare.my`, systemd unit `slimcare`,
 Next.js `next start` behind nginx). Database: PostgreSQL 17 on the same host.
 
 ## Build and release
@@ -12,7 +26,7 @@ npx prisma migrate deploy      # forward-only; never reset
 npm run build
 sudo -S -p '' systemctl restart slimcare
 systemctl status slimcare --no-pager
-curl -fsS -o /dev/null -w '%{http_code}\n' https://slimcare.artimisz.my/login
+curl -fsS -o /dev/null -w '%{http_code}\n' https://slimcare.my/login
 ```
 
 Rollback: check out the previous commit, `npm ci && npm run build`,
@@ -37,7 +51,7 @@ endpoint so due jobs run:
 
 ```cron
 */10 * * * * curl -fsS -X POST -H "Authorization: Bearer $INTERNAL_JOB_SECRET" \
-  https://slimcare.artimisz.my/api/internal/jobs/run >/dev/null
+  https://slimcare.my/api/internal/jobs/run >/dev/null
 ```
 
 The endpoint returns `{"claimed":n,"succeeded":n,"failed":n}`. It is idempotent: a job

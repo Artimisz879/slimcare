@@ -5,7 +5,7 @@ Read this first, then verify, then continue. Do not re-do completed work.
 ## State snapshot
 - Repo: C:\Users\style\slimcare (branch main, clean tree). Remote: https://github.com/Artimisz879/slimcare (PUBLIC; main @ 6215707, feat/activity-library @ 5a733dd).
 - Stack: Next.js 16 App Router (cacheComponents on), TS, Tailwind, Prisma 7 (adapter-pg, generated client src/generated), PostgreSQL, bcryptjs, Recharts. 48 models, 29 test files / 240 tests (all green), tsc clean, build clean.
-- Verify first: `npm test && npx tsc --noEmit && npm run build` (expect 240/29 green); `curl https://slimcare.artimisz.my/login` (expect 200); `ssh moonbeam 'systemctl is-active slimcare'`.
+- Verify first: `npm test && npx tsc --noEmit && npm run build` (expect 240/29 green); `curl https://slimcare.my/login` (expect 200); `ssh moonbeam 'systemctl is-active slimcare'`.
 - Branches: `main` = patient theme merged (`6215707`); `feat/activity-library` = Activity Library, awaiting owner phone review before merge.
 
 ## Databases
@@ -13,7 +13,7 @@ Read this first, then verify, then continue. Do not re-do completed work.
 - VPS (LIVE): moonbeam PG16 cluster port 5433, DB/role slimcare. LIVE DB holds the OWNER'S REAL trial data — NEVER seed/truncate/drop without explicit approval. (Append-only triggers block DELETE; dev resets need GUCs slimcare.progress_history_maintenance='on' + slimcare.form_history_maintenance='on'.)
 
 ## Deployment (live demo)
-- https://slimcare.artimisz.my on moonbeam VPS (ssh moonbeam; see moonbeam-vps skill). systemd slimcare.service = node next start on 127.0.0.1:8050 (MemoryMax 700M), nginx vhost + LE cert auto-renew, daily pg_dump cron 03:02 (14d, /var/backups/slimcare), uploads /var/lib/slimcare/storage.
+- https://slimcare.my on moonbeam VPS (ssh moonbeam; see moonbeam-vps skill). systemd slimcare.service = node next start on 127.0.0.1:8050 (MemoryMax 700M), nginx vhost + LE cert auto-renew, daily pg_dump cron 03:02 (14d, /var/backups/slimcare), uploads /var/lib/slimcare/storage.
 - Deploy: `git archive HEAD` → scp to /root/releases/slimcare-deploy.tar.gz → `systemd-run --unit=slimcare-redeployN --remain-after-exit bash /root/releases/slimcare-redeploy.sh` (N must increase each run). Port 8030 belongs to Tenderku — never take it.
 - Platform admin: admin@artimisz.my, currently password "1234" (dev-only; rotate before any real pilot). VPS secrets: /root/slimcare-secrets.txt (never print).
 - Email driver = console (reset links go to server journal only, no real email yet).
@@ -51,14 +51,14 @@ PARTIAL/NONE: Playwright/Phase-8 QA never run; Phase 9 docs partial; patient fil
 - Gates: 289/289 vitest, `tsc`, `eslint`, `next build`, `npm run e2e` (22 checks) — all green.
 - Migrations applied locally: `20261208_appointments-notifications`,
   `20261209_patient-identities`.
-- Not deployed. Live `slimcare.artimisz.my` still serves the previous build.
+- Not deployed. Live `slimcare.my` still serves the previous build.
 - External blocker: Google OAuth client (Client ID + Secret, redirect
   `<APP_BASE_URL>/portal/auth/google/callback`). Without it the portal keeps the
   phone+password form and says so.
 
 ## Preview environment (moonbeam) — 2026-12-05
 
-- URL: https://slimcare.artimisz.my:8443 (HTTP basic auth; hash in
+- URL: https://slimcare-preview.124.217.247.191.nip.io:8443 (HTTP basic auth; hash in
   `/etc/nginx/.htpasswd-slimcare-preview`). HTTP basic auth keeps an isolated demo
   off the open internet.
 - Code: `/opt/slimcare-preview/app`, clone of `feature/slimcare-patient-wellness`
