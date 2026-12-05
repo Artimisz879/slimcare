@@ -8,6 +8,7 @@ import {
   signInWithGoogle,
 } from "@/modules/authentication/patient-google";
 import { normalizePhoneMY } from "@/modules/intake/duplicate";
+import { hashPassword } from "@/lib/auth/password";
 
 /**
  * Google identity binding against the real database.
@@ -206,5 +207,123 @@ describe("google identity linking", () => {
         clinicId: clinicB,
       }),
     ).rejects.toMatchObject({ code: "patient_not_found" });
+  });
+});
+
+/**
+ * First sign-in by a patient who was registered before Google sign-in existed:
+ * the only acceptable proof is a Google-verified email that matches exactly one
+ * patient record which already owns an active portal account.
+ */
+describe("google sign-in by verified email", () => {
+  const mailSuffix = "@example-legacy.test";
+
+  async function makeLegacyPatient(
+    clinicId: string,
+    label: string,
+    email: string,
+    accountStatus: "ACTIVE" | "SUSPENDED" = "ACTIVE",
+  ) {
+    const patient = await prisma.patient.create({
+      data: {
+        clinicId,
+        patientCode: `LEG-${label}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        fullName: `Legacy ${label}`,
+        normalizedName: `legacy ${label}`.toLowerCase(),
+        phone: `01299910${Math.floor(Math.random() * 90) + 10}`,
+        phoneNormalized: normalizePhoneMY(`01299910${Math.floor(Math.random() * 90) + 10}`),
+        email,
+        registrationStatus: RegistrationStatus.SUBMITTED,
+        registrationSource: "patient_link",
+      },
+    });
+    await prisma.patientLoginAccount.create({
+      data: {
+        clinicId,
+        patientId: patient.id,
+        phone: patient.phone ?? "0129999999",
+        phoneNormalized: patient.phoneNormalized ?? `legacy-${patient.id.slice(0, 8)}`,
+        email,
+        passwordHash: await hashPassword(`unusable-${patient.id}`),
+        status: accountStatus,
+      },
+    });
+    return patient.id;
+  }
+
+  it("links the account when exactly one patient record carries the verified email", async () => {
+    const email = `one${mailSuffix}`;
+    const patientId = await makeLegacyPatient(clinicA, "one", email);
+    const subject = `sub-${suffix}-legacy-one`;
+
+    const result = await signInWithGoogle({
+      identity: identity(subject, email),
+      mode: "signin",
+    });
+
+    expect(result.outcome).toBe("linked");
+    expect(result.patientId).toBe(patientId);
+    expect(result.clinicId).toBe(clinicA);
+
+    const stored = await prisma.patientIdentity.findFirstOrThrow({
+      where: { subject, clinicId: clinicA },
+    });
+    expect(stored.patientId).toBe(patientId);
+
+    const session = await findValidPatientSession(result.token);
+    expect(session?.patient.id).toBe(patientId);
+
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { clinicId: clinicA, patientId, action: "patient.google_linked" },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(audit.summary).toContain("verified email");
+    expect(audit.changes).toMatchObject({ mode: "signin", match: "verified_email" });
+  });
+
+  it("refuses the email when it sits on two patient records", async () => {
+    const email = `two${mailSuffix}`;
+    await makeLegacyPatient(clinicA, "two-a", email);
+    await makeLegacyPatient(clinicB, "two-b", email);
+    const subject = `sub-${suffix}-legacy-two`;
+
+    await expect(
+      signInWithGoogle({ identity: identity(subject, email), mode: "signin" }),
+    ).rejects.toMatchObject({ code: "email_conflict" });
+
+    expect(await prisma.patientIdentity.count({ where: { subject } })).toBe(0);
+  });
+
+  it("refuses an unverified Google email", async () => {
+    const email = `unverified${mailSuffix}`;
+    await makeLegacyPatient(clinicA, "unverified", email);
+
+    await expect(
+      signInWithGoogle({
+        identity: { ...identity(`sub-${suffix}-legacy-unverified`, email), emailVerified: false },
+        mode: "signin",
+      }),
+    ).rejects.toMatchObject({ code: "unverified_email" });
+  });
+
+  it("refuses an email no patient record carries", async () => {
+    await expect(
+      signInWithGoogle({
+        identity: identity(`sub-${suffix}-legacy-absent`, `absent${mailSuffix}`),
+        mode: "signin",
+      }),
+    ).rejects.toMatchObject({ code: "account_not_found" });
+  });
+
+  it("refuses a suspended portal account even when the email matches", async () => {
+    const email = `suspended-legacy${mailSuffix}`;
+    await makeLegacyPatient(clinicA, "suspended", email, "SUSPENDED");
+
+    await expect(
+      signInWithGoogle({
+        identity: identity(`sub-${suffix}-legacy-suspended`, email),
+        mode: "signin",
+      }),
+    ).rejects.toMatchObject({ code: "account_suspended" });
   });
 });

@@ -15,6 +15,8 @@ const OAUTH_ERROR_COPY: Record<string, string> = {
   invalid_id_token: "We could not verify that Google account. Please try again.",
   unverified_email: "Use a Google account with a verified email address.",
   already_linked: "That Google account is already linked to another patient record.",
+  email_conflict:
+    "That email is registered with more than one patient record. Contact your clinic so they can correct it.",
   account_not_found: "No portal account is linked to that Google account yet. Ask your clinic.",
   account_suspended: "This portal account is not active. Please contact your clinic.",
   patient_not_found: "We could not find your patient record. Please contact your clinic.",

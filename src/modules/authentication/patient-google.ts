@@ -1,6 +1,6 @@
 import prisma from "@/lib/database";
 import { randomBytes } from "node:crypto";
-import { IdentityProvider, PatientAccountStatus } from "@/generated/prisma/enums";
+import { ClinicStatus, IdentityProvider, PatientAccountStatus } from "@/generated/prisma/enums";
 import { hashPassword } from "@/lib/auth/password";
 import { createPatientSession } from "@/lib/auth/patient-session";
 import type { GoogleIdentity } from "@/modules/authentication/google";
@@ -24,6 +24,8 @@ export class GoogleLinkError extends Error {
       | "already_linked"
       | "account_not_found"
       | "account_suspended"
+      | "email_conflict"
+      | "unverified_email"
       | "patient_not_found",
     message: string,
   ) {
@@ -151,7 +153,62 @@ export async function signInWithGoogle(
   }
 
   if (!patientId || !clinicId) {
-    throw new GoogleLinkError("account_not_found", "No patient account is waiting for this sign-in.");
+    // A plain sign-in may attach the Google account to the one patient record that
+    // carries this email — but only because Google verified it. The clinic keeps
+    // the patient's clinical data; Google proves the mailbox, nothing else.
+    if (input.mode !== "signin") {
+      throw new GoogleLinkError("account_not_found", "No patient account is waiting for this sign-in.");
+    }
+
+    const email = identity.email?.trim();
+    if (!email || !identity.emailVerified) {
+      throw new GoogleLinkError(
+        "unverified_email",
+        "Use a Google account with a verified email address.",
+      );
+    }
+
+    const matches = await prisma.patient.findMany({
+      where: {
+        email: { equals: email, mode: "insensitive" },
+        deletedAt: null,
+        archivedAt: null,
+        clinic: { status: ClinicStatus.ACTIVE },
+      },
+      select: { id: true, clinicId: true, clinic: { select: { name: true } } },
+      take: 5,
+    });
+
+    if (matches.length === 0) {
+      throw new GoogleLinkError(
+        "account_not_found",
+        "No patient record uses this email. Ask your clinic for a registration link.",
+      );
+    }
+    if (matches.length > 1) {
+      const clinics = [...new Set(matches.map((row) => row.clinic.name))].join(", ");
+      throw new GoogleLinkError(
+        "email_conflict",
+        `This email is registered with more than one patient record (${clinics}). Contact your clinic to correct it.`,
+      );
+    }
+
+    patientId = matches[0].id;
+    clinicId = matches[0].clinicId;
+
+    const portalAccount = await prisma.patientLoginAccount.findFirst({
+      where: { patientId, clinicId },
+      select: { id: true, status: true },
+    });
+    if (!portalAccount) {
+      throw new GoogleLinkError(
+        "account_not_found",
+        "No portal account exists for this patient yet. Ask your clinic for a registration link.",
+      );
+    }
+    if (portalAccount.status !== PatientAccountStatus.ACTIVE) {
+      throw new GoogleLinkError("account_suspended", "This portal account is not active.");
+    }
   }
 
   const patient = await prisma.patient.findFirst({
@@ -221,8 +278,14 @@ export async function signInWithGoogle(
         summary:
           input.mode === "register"
             ? "Google account linked during patient registration"
-            : "Google account linked from an authenticated patient session",
-        changes: { provider: "GOOGLE", mode: input.mode },
+            : input.mode === "link"
+              ? "Google account linked from an authenticated patient session"
+              : "Google account linked by verified email match",
+        changes: {
+          provider: "GOOGLE",
+          mode: input.mode,
+          ...(input.mode === "signin" ? { match: "verified_email" } : {}),
+        },
       },
     });
 
