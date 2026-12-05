@@ -105,3 +105,16 @@ export function buildSessionCookieOptions(
     expires: expiresAt,
   };
 }
+
+/**
+ * Public origin for absolute redirects (OAuth callbacks, error returns).
+ *
+ * `new URL(request.url).origin` is unusable behind the nginx → `next start`
+ * hop: the server sees its own bind address, so patients were redirected to
+ * `https://localhost:8050/...` and got ERR_CONNECTION_REFUSED. Always build
+ * absolute URLs from configured origins, never from the inbound request.
+ */
+export function getPublicOrigin(env: Record<string, string | undefined> = process.env): string {
+  const origin = env.APP_BASE_URL?.trim() || env.APP_URL?.trim() || "";
+  return origin.replace(/\/+$/, "");
+}

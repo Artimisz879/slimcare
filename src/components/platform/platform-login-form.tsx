@@ -22,7 +22,7 @@ export function PlatformLoginForm() {
           Sign in
         </h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          For Artimisz platform administrators only. This account cannot open
+          For SlimCare platform administrators only. This account cannot open
           patient or clinical records.
         </p>
       </div>

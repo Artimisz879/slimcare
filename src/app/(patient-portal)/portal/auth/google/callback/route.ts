@@ -16,6 +16,7 @@ import {
   signInWithGoogle,
 } from "@/modules/authentication/patient-google";
 import { setPatientSessionCookie } from "@/lib/auth/patient-cookies";
+import { getPublicOrigin } from "@/lib/auth/config";
 
 /**
  * Google redirect target. Every failure lands back on the patient login page with
@@ -23,7 +24,7 @@ import { setPatientSessionCookie } from "@/lib/auth/patient-cookies";
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const base = url.origin;
+  const base = getPublicOrigin() || url.origin;
   const fail = (code: string) =>
     NextResponse.redirect(new URL(`/portal/login?error=${code}`, base));
 

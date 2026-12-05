@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSessionCookieOptions,
+  getPublicOrigin,
   parseSessionTtlHours,
 } from "@/lib/auth/config";
 
@@ -43,5 +44,19 @@ describe("session cookie options", () => {
     const options = buildSessionCookieOptions(expiresAt, false);
     expect(options.secure).toBe(false);
     expect(options.httpOnly).toBe(true);
+  });
+});
+
+describe("public origin for absolute redirects", () => {
+  it("prefers APP_BASE_URL and strips trailing slashes", () => {
+    expect(getPublicOrigin({ APP_BASE_URL: "https://slimcare.my/" })).toBe("https://slimcare.my");
+  });
+
+  it("falls back to APP_URL when APP_BASE_URL is absent", () => {
+    expect(getPublicOrigin({ APP_URL: "https://slimcare.my" })).toBe("https://slimcare.my");
+  });
+
+  it("returns an empty string when nothing is configured", () => {
+    expect(getPublicOrigin({})).toBe("");
   });
 });

@@ -15,7 +15,7 @@ import {
 } from "@/modules/authentication/portal-oauth";
 import { getPatientSessionTokenCookie } from "@/lib/auth/patient-cookies";
 import { findValidPatientSession } from "@/lib/auth/patient-session";
-import { isProduction } from "@/lib/auth/config";
+import { getPublicOrigin, isProduction } from "@/lib/auth/config";
 
 /**
  * Starts the Google sign-in round-trip.
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
   const config = googleConfigFromEnv();
   const url = new URL(request.url);
   const requestedMode = url.searchParams.get("mode");
-  const base = url.origin;
+  const base = getPublicOrigin() || url.origin;
 
   if (!config) {
     return NextResponse.redirect(new URL("/portal/login?error=google_not_configured", base));
