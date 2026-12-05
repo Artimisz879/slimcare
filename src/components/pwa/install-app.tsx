@@ -43,7 +43,9 @@ export function InstallApp({ tone = "default" }: { tone?: "default" | "journal" 
     }
 
     if (isStandalone()) {
-      setInstalled(true);
+      // Deferred so the effect never calls setState synchronously (cascading
+      // render); the component renders nothing once this lands.
+      queueMicrotask(() => setInstalled(true));
       return;
     }
 
@@ -58,7 +60,7 @@ export function InstallApp({ tone = "default" }: { tone?: "default" | "journal" 
 
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
-    setIosHint(isIos() && !isStandalone());
+    queueMicrotask(() => setIosHint(isIos() && !isStandalone()));
 
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);

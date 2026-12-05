@@ -237,13 +237,13 @@ beforeAll(async () => {
 
   const owner = await makeUser(clinicA, Role.CLINIC_OWNER, "owner-a");
   ownerA = owner.ctx;
-  const admin = await makeUser(clinicA, Role.CLINIC_ADMIN, "admin-a");
+  const admin = await makeUser(clinicA, Role.CLINIC_MEMBER, "admin-a");
   adminA = admin.ctx;
-  const doctor = await makeUser(clinicA, Role.DOCTOR, "doctor-a");
+  const doctor = await makeUser(clinicA, Role.CLINIC_MEMBER, "doctor-a");
   doctorA = doctor.ctx;
-  const nurse = await makeUser(clinicA, Role.NURSE, "nurse-a");
+  const nurse = await makeUser(clinicA, Role.CLINIC_MEMBER, "nurse-a");
   nurseA = nurse.ctx;
-  const adminBUser = await makeUser(clinicB, Role.CLINIC_ADMIN, "admin-b");
+  const adminBUser = await makeUser(clinicB, Role.CLINIC_MEMBER, "admin-b");
   adminB = adminBUser.ctx;
 
   patientA1 = (
@@ -530,25 +530,31 @@ describe("permissions and audited edits", () => {
     expect(JSON.stringify(changes)).not.toContain("0199998888");
   });
 
-  it("blocks a nurse from medical history writes", async () => {
+  it("lets a member write medical history and audits the author", async () => {
     const before = await prisma.medicalHistory.count({
-      where: { clinicId: clinicAId, patientId: patientA1 },
+      where: { clinicId: clinicAId, patientId: patientA4 },
     });
 
-    await expect(
-      addMedicalHistory(nurseA, patientA1, medicalInput()),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      addAllergy(nurseA, patientA1, allergyInput()),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      addMedication(nurseA, patientA1, medicationInput()),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    // A member (doctor or staff alike) holds the same clinical capability set.
+    await addMedicalHistory(nurseA, patientA4, medicalInput());
+    await addAllergy(nurseA, patientA4, allergyInput());
+    await addMedication(nurseA, patientA4, medicationInput());
 
     const after = await prisma.medicalHistory.count({
-      where: { clinicId: clinicAId, patientId: patientA1 },
+      where: { clinicId: clinicAId, patientId: patientA4 },
     });
-    expect(after).toBe(before);
+    expect(after).toBeGreaterThan(before);
+
+    const profile = await getPatientProfile(nurseA, patientA4);
+    expect(profile.medicalHistory.length).toBeGreaterThan(0);
+    expect(profile.allergies.length).toBeGreaterThan(0);
+    expect(profile.medications.length).toBeGreaterThan(0);
+
+    const audit = await prisma.auditLog.findFirst({
+      where: { clinicId: clinicAId, patientId: patientA4 },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(audit?.actorUserId).toBe(nurseA.userId);
   });
 
   it("lets a doctor add structured medical records and soft-removes one", async () => {

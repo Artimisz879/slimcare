@@ -158,7 +158,6 @@ async function createAdminCtx(clinic: TestClinic, label: string): Promise<Tenant
     fullName: `Admin ${label}`,
     email: `admin-${label}-${suffix}@example.test`,
     password: ADMIN_PASSWORD,
-    role: "CLINIC_ADMIN",
     jobTitle: "Clinic administrator",
   });
   requireOk(created);

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   MembershipStatus,
+  Permission,
   Role,
 } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
@@ -27,15 +28,14 @@ import {
   updateClinicProfile,
   validateRegistrationToken,
 } from "@/modules/clinics/service";
-import type { CreateStaffInput } from "@/modules/clinics/schemas";
+import { login } from "@/modules/authentication/service";
 import {
-  loginPlatformAdmin,
   listPlatformClinics,
+  loginPlatformAdmin,
   reactivateClinic,
   suspendClinic,
 } from "@/modules/platform/service";
 import { findValidPlatformSession } from "@/lib/auth/platform-session";
-import { login } from "@/modules/authentication/service";
 
 /**
  * Real PostgreSQL integration coverage for Phase 2. Two synthetic clinics are
@@ -93,9 +93,7 @@ beforeAll(async () => {
   for (const [key, name] of [
     [Role.SUPER_ADMIN, "Platform administrator"],
     [Role.CLINIC_OWNER, "Clinic owner"],
-    [Role.CLINIC_ADMIN, "Clinic administrator"],
-    [Role.DOCTOR, "Doctor"],
-    [Role.NURSE, "Nurse / assistant"],
+    [Role.CLINIC_MEMBER, "Clinic member"],
   ] as const) {
     await prisma.roleDefinition.upsert({
       where: { key },
@@ -412,26 +410,31 @@ describe("registration tokens and QR validation", () => {
   });
 });
 
-describe("staff management and role restrictions", () => {
-  it("lets the owner add a nurse, but the nurse cannot manage staff", async () => {
+describe("staff management and single-role restrictions", () => {
+  it("lets the owner add a member; the member cannot manage staff", async () => {
     const created = await createStaff(ownerACtx, {
       fullName: "Nurse Integration",
       email: `nurse-${suffix}@example.test`,
       password: NURSE_PASSWORD,
-      role: "NURSE",
-      jobTitle: "Clinic assistant",
+      jobTitle: "Nurse",
     });
     requireOk(created);
 
     createdUserIds.push(created.staff.userId);
     createdEmails.push(created.staff.email);
+    expect(created.staff.role).toBe(Role.CLINIC_MEMBER);
 
     const nurseSession = await ctxFor(
       created.staff.userId,
       clinicA.id,
       clinicA.slug,
     );
-    expect(nurseSession.ctx.role).toBe(Role.NURSE);
+    expect(nurseSession.ctx.role).toBe(Role.CLINIC_MEMBER);
+    expect(nurseSession.ctx.permissions).toContain(Permission.MEDICAL_WRITE);
+    expect(nurseSession.ctx.permissions).toContain(
+      Permission.CONSULTATION_CREATE,
+    );
+    expect(nurseSession.ctx.permissions).not.toContain(Permission.AUDIT_READ);
 
     await expect(listStaff(nurseSession.ctx)).rejects.toBeInstanceOf(
       ForbiddenError,
@@ -441,8 +444,7 @@ describe("staff management and role restrictions", () => {
         fullName: "Unapproved Doctor",
         email: `unapproved-${suffix}@example.test`,
         password: NURSE_PASSWORD,
-        role: "DOCTOR",
-        jobTitle: "",
+        jobTitle: "Doctor",
       }),
     ).rejects.toBeInstanceOf(ForbiddenError);
 
@@ -450,15 +452,18 @@ describe("staff management and role restrictions", () => {
     expect(staff.some((member) => member.email === created.staff.email)).toBe(true);
     expect(staff.some((member) => member.isOwner)).toBe(true);
 
-    // Owner cannot change an owner role, and cannot assign an owner via the service.
-    await expect(
-      createStaff(ownerACtx, {
-        fullName: "Second Owner",
-        email: `owner2-${suffix}@example.test`,
-        password: NURSE_PASSWORD,
-        role: "CLINIC_OWNER",
-      } as unknown as CreateStaffInput),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    // The owner cannot create another owner: createStaff always makes a member.
+    const duplicate = await createStaff(ownerACtx, {
+      fullName: "Duplicate",
+      email: created.staff.email,
+      password: NURSE_PASSWORD,
+      jobTitle: "Doctor",
+    });
+    expect(duplicate.ok).toBe(false);
+    if (!duplicate.ok) {
+      expect(duplicate.code).toBe("email_in_use");
+      expect(duplicate.message).toContain("different email");
+    }
 
     const ownerMembership = staff.find((member) => member.isOwner);
     expect(ownerMembership).toBeDefined();
@@ -475,8 +480,22 @@ describe("staff management and role restrictions", () => {
     });
     expect(suspended.status).toBe(MembershipStatus.SUSPENDED);
 
-    // The nurse's clinic-scoped session is revoked immediately.
+    // The member's clinic-scoped session is revoked immediately...
     await expect(findValidSession(nurseSession.token)).resolves.toBeNull();
+    // ...the account is deactivated, but no rows are removed.
+    const suspendedUser = await prisma.user.findUniqueOrThrow({
+      where: { id: created.staff.userId },
+      select: { status: true },
+    });
+    expect(suspendedUser.status).toBe("SUSPENDED");
+    const archived = await listStaff(ownerACtx);
+    expect(
+      archived.some(
+        (member) =>
+          member.membershipId === created.staff.membershipId &&
+          member.status === MembershipStatus.SUSPENDED,
+      ),
+    ).toBe(true);
 
     const loginAttempt = await login({
       email: created.staff.email,
@@ -484,7 +503,8 @@ describe("staff management and role restrictions", () => {
     });
     expect(loginAttempt.ok).toBe(false);
     if (!loginAttempt.ok) {
-      expect(loginAttempt.code).toBe("no_membership");
+      expect(loginAttempt.code).toBe("membership_suspended");
+      expect(loginAttempt.message).toContain("suspended by the owner");
     }
 
     const restored = await setStaffStatus(ownerACtx, {
@@ -492,46 +512,26 @@ describe("staff management and role restrictions", () => {
       status: "ACTIVE",
     });
     expect(restored.status).toBe(MembershipStatus.ACTIVE);
+
+    const afterRestore = await login({
+      email: created.staff.email,
+      password: NURSE_PASSWORD,
+    });
+    expect(afterRestore.ok).toBe(true);
   });
 
-  it("does not allow a clinic administrator to create another administrator", async () => {
-    const admin = await createStaff(ownerACtx, {
-      fullName: "Admin Integration",
-      email: `admin-${suffix}@example.test`,
-      password: NURSE_PASSWORD,
-      role: "CLINIC_ADMIN",
-      jobTitle: "Clinic administrator",
-    });
-    requireOk(admin);
-    createdUserIds.push(admin.staff.userId);
-    createdEmails.push(admin.staff.email);
+  it("keeps everything tenant-scoped: one member cannot act on another clinic", async () => {
+    const staffA = await listStaff(ownerACtx);
+    const target = staffA.find((member) => !member.isOwner);
+    expect(target).toBeDefined();
 
-    const adminSession = await ctxFor(
-      admin.staff.userId,
-      clinicA.id,
-      clinicA.slug,
-    );
-
+    const ownerBSession = await ctxFor(ownerB.id, clinicB.id, clinicB.slug);
     await expect(
-      createStaff(adminSession.ctx, {
-        fullName: "Another Admin",
-        email: `admin2-${suffix}@example.test`,
-        password: NURSE_PASSWORD,
-        role: "CLINIC_ADMIN",
-        jobTitle: "",
+      setStaffStatus(ownerBSession.ctx, {
+        membershipId: target!.membershipId,
+        status: "SUSPENDED",
       }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-
-    const doctor = await createStaff(adminSession.ctx, {
-      fullName: "Doctor Integration",
-      email: `doctor-${suffix}@example.test`,
-      password: NURSE_PASSWORD,
-      role: "DOCTOR",
-      jobTitle: "Clinician",
-    });
-    requireOk(doctor);
-    createdUserIds.push(doctor.staff.userId);
-    createdEmails.push(doctor.staff.email);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 });
 

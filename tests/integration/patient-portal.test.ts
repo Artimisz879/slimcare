@@ -169,7 +169,7 @@ beforeAll(async () => {
   };
   clinicIds.push(clinicRecord.id);
 
-  const doctor = await makeUser(Role.DOCTOR, "doctor");
+  const doctor = await makeUser(Role.CLINIC_MEMBER, "doctor");
   doctorUserId = doctor.id;
   const staffSession = await createSession({
     userId: doctor.id,

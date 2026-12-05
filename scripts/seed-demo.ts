@@ -119,9 +119,9 @@ async function main() {
   if (!a.ok) throw new Error(`clinic A: ${a.code} ${a.message}`);
 
   for (const s of [
-    { fullName: "Nurul Hidayah", email: "admin@halo.test", role: "CLINIC_ADMIN" as const, jobTitle: "Clinic administrator" },
-    { fullName: "Dr. Kareem Lim", email: "doctor@halo.test", role: "DOCTOR" as const, jobTitle: "Doctor" },
-    { fullName: "Sister Mei Ling", email: "nurse@halo.test", role: "NURSE" as const, jobTitle: "Nurse" },
+    { fullName: "Nurul Hidayah", email: "admin@halo.test", jobTitle: "Clinic administrator" },
+    { fullName: "Dr. Kareem Lim", email: "doctor@halo.test", jobTitle: "Doctor" },
+    { fullName: "Sister Mei Ling", email: "nurse@halo.test", jobTitle: "Nurse" },
   ]) {
     const owner = await ctxFor("owner@halo.test", "halo-wellness", a.clinic.id);
     const r = await createStaff(owner, { ...s, password: PW });
@@ -340,7 +340,7 @@ async function main() {
   const bOwner = await ctxFor("owner@fitcare.test", "fitcare-clinic", b.clinic.id);
   await createStaff(bOwner, {
     fullName: "Kavitha Menon", email: "admin@fitcare.test",
-    role: "CLINIC_ADMIN", password: PW, jobTitle: "Clinic administrator",
+    password: PW, jobTitle: "Clinic administrator",
   });
   const bAdmin = await ctxFor("admin@fitcare.test", "fitcare-clinic", b.clinic.id);
   await createPatient(bAdmin, patient({

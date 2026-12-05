@@ -84,32 +84,34 @@ RLS is **not** in the MVP path; it is scheduled after Phase 8 if time allows. Th
 
 ## 4. Role and permission model
 
-Roles are `super_admin`, `clinic_owner`, `clinic_admin`, `doctor`, `nurse`. Patients are **not** users in the MVP: they act through hashed, expiring registration/access tokens scoped to one clinic and one purpose.
+Roles are `super_admin`, `clinic_owner` and `clinic_member`. Patients are **not** users in the MVP: they act through hashed, expiring registration/access tokens scoped to one clinic and one purpose (patient portal accounts are a separate credential table).
+
+`clinic_member` is the single staff capability set: a doctor, a nurse and reception staff hold identical permissions; the difference between them is the free-text `job_title` label shown in the UI, which grants nothing. One user belongs to exactly one tenant, so every account an owner creates is strictly scoped to that clinic.
 
 Permissions are granular strings grouped as `platform:*`, `clinic:*`, `patient:*`, `medical:*`, `intake:*`, `consultation:*`, `progress:*`, `document:*`, `appointment:*`, `report:*`, `audit:*`. A membership has one primary role plus optional explicit grants (`membership_permission_grants`), so an owner who also practises can be granted clinical permissions without weakening the default owner role. Grants are owner-managed and audited.
 
-| Capability | super_admin | clinic_owner | clinic_admin | doctor | nurse | patient token |
-|---|---|---|---|---|---|---|
-| Platform clinics, plans, platform audit | yes | — | — | — | — | — |
-| Clinic profile, branding, settings | — | yes | read | — | — | — |
-| Staff, roles, permission grants | — | yes | delegated, non-owner | — | — | — |
-| Subscription and billing | platform plans | yes | — | — | — | — |
-| Patient demographics | — | read | create/read/update | read | create/read | own record |
-| Medical history, allergies, medications | — | — | — | read/write | read (assigned) | own submitted |
-| Intake builder, publish, retire | — | yes | yes | — | — | — |
-| Submission review | — | read | yes | read | assigned only | own |
-| Consultations, assessments, plans | — | — | read | create/amend | — | — |
-| Progress measurements | — | — | read | read/write | write measurements | own read |
-| Documents | — | — | upload/download | upload/download | upload (permitted) | upload own |
-| Reports and PDF export | — | yes | yes | own patients | — | own report |
-| Audit logs | platform only | clinic | — | — | — | — |
+| Capability | super_admin | clinic_owner | clinic_member | patient portal account |
+|---|---|---|---|---|
+| Platform clinics, plans, platform audit | yes | — | — | — |
+| Clinic profile, branding, settings | — | yes | — | — |
+| Staff directory, add/suspend/reactivate staff | — | yes | — | — |
+| Subscription and billing | platform plans | yes | — | — |
+| Patient demographics | — | create/read/update/delete | create/read/update/delete | own record |
+| Medical history, allergies, medications | — | read/write | read/write | own submitted |
+| Intake builder, publish, retire | — | yes | yes | — |
+| Submission review | — | yes | yes | own |
+| Consultations, assessments, plans | — | read/create/amend | read/create/amend | — |
+| Progress measurements | — | read/write | read/write | own |
+| Documents | — | upload/download/delete | upload/download/delete | upload own |
+| Reports and PDF export | — | yes | yes | own report |
+| Audit logs | platform only | clinic | — | — |
 
 Rules:
 
-- Ownership never implies clinical read. Clinical permissions are explicit.
-- Nurses never inherit doctor permissions; default nurse set is demographic, measurement, intake assistance and assigned-patient read.
-- `clinic_admin` cannot elevate to owner or grant permissions it does not hold.
-- MFA is mandatory for `super_admin`, `clinic_owner` and `clinic_admin`; clinicians are enforced by clinic policy.
+- Staff management is owner-only. A member cannot create, suspend or reactivate anyone, including themselves.
+- Suspension is archival: the membership and all clinic data stay in place, the account is deactivated, that clinic's sessions are revoked, and the member appears under "Archived" until the owner reactivates them.
+- One user belongs to one tenant. An email that already exists cannot be added to a second clinic; the owner is told to use a different email instead.
+- MFA is mandatory for `super_admin` and `clinic_owner`; members follow clinic policy.
 - Permission checks live in services/routes, never in components. Tokens are stored as SHA-256 hashes, expire, are purpose-bound and are never logged.
 
 ## 5. Module map (REQUIREMENTS §13, adapted to `src/`)

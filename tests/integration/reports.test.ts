@@ -169,16 +169,16 @@ beforeAll(async () => {
   clinicAId = clinicA.id;
   clinicASlug = clinicA.slug;
 
-  const admin = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_ADMIN, "admin-a");
+  const admin = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_MEMBER, "admin-a");
   adminA = admin.ctx;
   adminToken = admin.token;
-  const doctor = await makeUser(clinicA.id, clinicA.slug, Role.DOCTOR, "doctor-a");
+  const doctor = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_MEMBER, "doctor-a");
   doctorA = doctor.ctx;
   doctorToken = doctor.token;
-  const nurse = await makeUser(clinicA.id, clinicA.slug, Role.NURSE, "nurse-a");
+  const nurse = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_MEMBER, "nurse-a");
   nurseA = nurse.ctx;
   nurseToken = nurse.token;
-  await makeUser(clinicB.id, clinicB.slug, Role.CLINIC_ADMIN, "admin-b");
+  await makeUser(clinicB.id, clinicB.slug, Role.CLINIC_MEMBER, "admin-b");
 
   patientA = await makePatient(
     clinicA.id,
@@ -271,10 +271,11 @@ describe("report data access", () => {
     expect(after).toBeGreaterThan(before);
   });
 
-  it("denies nurse report export while allowing measurement recording", async () => {
-    await expect(generatePatientProgressPdf(nurseA, patientA)).rejects.toMatchObject({
-      name: "NotFoundError",
-    });
+  it("lets a member export a report and record measurements", async () => {
+    const pdf = await generatePatientProgressPdf(nurseA, patientA);
+    expect(pdf.filename).toContain("progress");
+    expect(Buffer.from(pdf.bytes).subarray(0, 4).toString()).toBe("%PDF");
+
     const created = await recordMeasurement(
       nurseA,
       patientA,
@@ -341,7 +342,7 @@ describe("streamed PDF route", () => {
     expect(anonymous.headers.get("content-type")).toContain("text/plain");
   });
 
-  it("denies nurse download with a hidden 404", async () => {
+  it("lets a member download their clinic's patient PDF", async () => {
     sessionState.token = nurseToken;
     const response = await reportRouteGet(
       new Request(
@@ -349,7 +350,8 @@ describe("streamed PDF route", () => {
       ),
       { params: Promise.resolve({ clinicSlug: clinicASlug }) },
     );
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/pdf");
   });
 
   it("allows a doctor to download", async () => {

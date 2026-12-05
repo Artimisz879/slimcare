@@ -26,16 +26,12 @@ import type { MeasurementInput } from "./schemas";
 
 const PROGRESS_ROLES: readonly Role[] = [
   Role.CLINIC_OWNER,
-  Role.CLINIC_ADMIN,
-  Role.DOCTOR,
-  Role.NURSE,
+  Role.CLINIC_MEMBER,
 ];
 
 const RECORDING_ROLES: readonly Role[] = [
   Role.CLINIC_OWNER,
-  Role.CLINIC_ADMIN,
-  Role.DOCTOR,
-  Role.NURSE,
+  Role.CLINIC_MEMBER,
 ];
 
 export function canViewProgress(ctx: TenantContext): boolean {
@@ -47,26 +43,17 @@ export function canViewProgress(ctx: TenantContext): boolean {
 }
 
 export function canRecordMeasurement(ctx: TenantContext): boolean {
-  if (!RECORDING_ROLES.includes(ctx.role)) {
-    return false;
-  }
-  // Owners and administrators have PROGRESS_READ but the base role matrix does
-  // not grant PROGRESS_WRITE to them; the Phase 6 requirement explicitly makes
-  // recording a clinic-management capability. Nurses and doctors already hold
-  // PROGRESS_WRITE.
   return (
-    hasPermission(ctx, Permission.PROGRESS_WRITE) ||
-    ctx.role === Role.CLINIC_OWNER ||
-    ctx.role === Role.CLINIC_ADMIN
+    RECORDING_ROLES.includes(ctx.role) &&
+    hasPermission(ctx, Permission.PROGRESS_WRITE)
   );
 }
 
 export function canExportReports(ctx: TenantContext): boolean {
   return (
-    hasPermission(ctx, Permission.REPORT_READ) &&
-    hasPermission(ctx, Permission.REPORT_EXPORT) &&
     PROGRESS_ROLES.includes(ctx.role) &&
-    ctx.role !== Role.NURSE
+    hasPermission(ctx, Permission.REPORT_READ) &&
+    hasPermission(ctx, Permission.REPORT_EXPORT)
   );
 }
 

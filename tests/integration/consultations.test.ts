@@ -338,11 +338,11 @@ beforeAll(async () => {
   clinicBId = clinicB.id;
 
   ownerA = (await makeUser(clinicA, Role.CLINIC_OWNER, "owner-a")).ctx;
-  adminA = (await makeUser(clinicA, Role.CLINIC_ADMIN, "admin-a")).ctx;
-  doctorA1 = (await makeUser(clinicA, Role.DOCTOR, "doctor-a1")).ctx;
-  doctorA2 = (await makeUser(clinicA, Role.DOCTOR, "doctor-a2")).ctx;
-  nurseA = (await makeUser(clinicA, Role.NURSE, "nurse-a")).ctx;
-  adminB = (await makeUser(clinicB, Role.CLINIC_ADMIN, "admin-b")).ctx;
+  adminA = (await makeUser(clinicA, Role.CLINIC_MEMBER, "admin-a")).ctx;
+  doctorA1 = (await makeUser(clinicA, Role.CLINIC_MEMBER, "doctor-a1")).ctx;
+  doctorA2 = (await makeUser(clinicA, Role.CLINIC_MEMBER, "doctor-a2")).ctx;
+  nurseA = (await makeUser(clinicA, Role.CLINIC_MEMBER, "nurse-a")).ctx;
+  adminB = (await makeUser(clinicB, Role.CLINIC_MEMBER, "admin-b")).ctx;
 
   patientA1 = (
     await createPatient(
@@ -677,25 +677,27 @@ describe("amendment history", () => {
 });
 
 describe("role and tenant enforcement", () => {
-  it("denies nurses consultation creation, amendment and reads", async () => {
-    const before = await prisma.consultation.count({
-      where: { clinicId: clinicAId },
-    });
+  it("lets a member create and amend consultations in their own clinic", async () => {
+    const created = await createConsultation(
+      nurseA,
+      createInput({ patientId: patientA1 }),
+    );
+    expect(created.id).toBeTruthy();
 
-    await expect(
-      createConsultation(nurseA, createInput({ patientId: patientA1 })),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      amendConsultation(nurseA, amendInput(consultationA1)),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      listConsultations(nurseA, {}),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    const amended = await amendConsultation(
+      nurseA,
+      amendInput(created.id, { amendmentReason: "Member of record correction." }),
+    );
+    expect(amended.version).toBe(2);
 
-    const after = await prisma.consultation.count({
-      where: { clinicId: clinicAId },
-    });
-    expect(after).toBe(before);
+    const listed = await listConsultations(nurseA, {});
+    expect(listed.rows.some((row) => row.id === amended.id)).toBe(true);
+  });
+
+  it("blocks a member from writing into another clinic", async () => {
+    await expect(
+      createConsultation(nurseA, createInput({ patientId: patientB1 })),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("blocks a cross-clinic patient id and records a security event", async () => {

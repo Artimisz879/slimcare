@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Role } from "@/generated/prisma/enums";
 import {
-  canManageStaffRole,
   clinicProfileSchema,
   clinicSlugSchema,
   createStaffSchema,
   generateRegistrationTokenSchema,
-  staffRoleOptionsFor,
   timezoneSchema,
 } from "@/modules/clinics/schemas";
 
@@ -54,38 +51,37 @@ describe("clinic schemas", () => {
     ).toBe(false);
   });
 
-  it("restricts staff roles by the actor's role", () => {
-    expect(staffRoleOptionsFor(Role.CLINIC_OWNER).map((option) => option.value)).toEqual([
-      "CLINIC_ADMIN",
-      "DOCTOR",
-      "NURSE",
-    ]);
-    expect(staffRoleOptionsFor(Role.CLINIC_ADMIN).map((option) => option.value)).toEqual([
-      "DOCTOR",
-      "NURSE",
-    ]);
-    expect(staffRoleOptionsFor(Role.NURSE)).toEqual([]);
-    expect(staffRoleOptionsFor(Role.DOCTOR)).toEqual([]);
+  it("creates staff with a free-text job title and no role field", () => {
+    const parsed = createStaffSchema.parse({
+      fullName: "Dr Aminah",
+      email: "Aminah@Example.TEST",
+      password: "long-enough-password",
+      jobTitle: "Doctor",
+    });
 
-    expect(canManageStaffRole(Role.CLINIC_OWNER, "CLINIC_ADMIN")).toBe(true);
-    expect(canManageStaffRole(Role.CLINIC_ADMIN, "CLINIC_ADMIN")).toBe(false);
-    expect(canManageStaffRole(Role.CLINIC_ADMIN, "DOCTOR")).toBe(true);
-    expect(canManageStaffRole(Role.NURSE, "NURSE")).toBe(false);
+    expect(parsed.email).toBe("aminah@example.test");
+    expect(parsed.jobTitle).toBe("Doctor");
+    expect(parsed).not.toHaveProperty("role");
   });
 
-  it("rejects owner or platform roles in staff creation", () => {
+  it("requires a meaningful job title and rejects bad credentials", () => {
     const base = {
       fullName: "Dr Aminah",
       email: "aminah@example.test",
       password: "long-enough-password",
-      jobTitle: "",
+      jobTitle: "Doctor",
     };
-    expect(createStaffSchema.safeParse({ ...base, role: "DOCTOR" }).success).toBe(true);
+
+    expect(createStaffSchema.safeParse({ ...base, jobTitle: "" }).success).toBe(false);
+    expect(createStaffSchema.safeParse({ ...base, jobTitle: "  " }).success).toBe(false);
+    expect(createStaffSchema.safeParse({ ...base, jobTitle: undefined }).success).toBe(
+      false,
+    );
     expect(
-      createStaffSchema.safeParse({ ...base, role: "CLINIC_OWNER" }).success,
+      createStaffSchema.safeParse({ ...base, email: "not-an-email" }).success,
     ).toBe(false);
     expect(
-      createStaffSchema.safeParse({ ...base, role: "SUPER_ADMIN" }).success,
+      createStaffSchema.safeParse({ ...base, password: "short" }).success,
     ).toBe(false);
   });
 

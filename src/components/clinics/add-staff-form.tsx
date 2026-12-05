@@ -4,13 +4,7 @@ import { useActionState } from "react";
 import { addStaffAction } from "@/modules/clinics/actions";
 import { initialClinicFormState } from "@/modules/clinics/form-state";
 
-export function AddStaffForm({
-  clinicSlug,
-  roleOptions,
-}: {
-  clinicSlug: string;
-  roleOptions: Array<{ value: string; label: string }>;
-}) {
+export function AddStaffForm({ clinicSlug }: { clinicSlug: string }) {
   const [state, formAction, pending] = useActionState(
     addStaffAction,
     initialClinicFormState,
@@ -21,9 +15,9 @@ export function AddStaffForm({
     <section className="card mt-6 p-6">
       <h2 className="text-sm font-semibold text-slate-900">Add a staff member</h2>
       <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
-        For this MVP the owner or administrator sets the initial password. Share
+        For this MVP the owner sets the initial password. Share
         it through a secure channel; the staff member can change it after signing
-        in.
+        in. Only the clinic owner can add or remove staff.
       </p>
 
       {state.status === "success" && state.message ? (
@@ -80,27 +74,6 @@ export function AddStaffForm({
         </div>
 
         <div>
-          <label htmlFor="staff-role" className="field-label">
-            Role
-          </label>
-          <select
-            id="staff-role"
-            name="role"
-            required
-            className="field-input"
-            defaultValue={roleOptions[0]?.value}
-            aria-invalid={Boolean(errors.role)}
-          >
-            {roleOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {errors.role ? <p className="field-error">{errors.role}</p> : null}
-        </div>
-
-        <div>
           <label htmlFor="staff-jobTitle" className="field-label">
             Job title
           </label>
@@ -108,10 +81,17 @@ export function AddStaffForm({
             id="staff-jobTitle"
             name="jobTitle"
             type="text"
+            required
             maxLength={80}
             className="field-input"
-            placeholder="Optional"
+            placeholder="Doctor, Nurse, Administrator…"
+            aria-invalid={Boolean(errors.jobTitle)}
           />
+          <p className="mt-1.5 text-xs text-slate-500">
+            A label for the staff list only. Every staff member has the same
+            clinic permissions.
+          </p>
+          {errors.jobTitle ? <p className="field-error">{errors.jobTitle}</p> : null}
         </div>
 
         <div className="sm:col-span-2">

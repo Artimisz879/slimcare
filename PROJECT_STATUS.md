@@ -39,6 +39,7 @@
 - [x] PHASE 4 — Patient management (2026-12-03, verified by parent: 122 tests/17 files, tsc clean; ran on aras/deepseek-v4.1-flash after the old deepseek credit blocker was resolved)
 - [x] PHASE 5 — Doctor workspace (merged a6ba8d6; parent-verified: 168 tests/23 files, tsc clean, merged build OK)
 - [x] PHASE 6 — Monitoring and reporting (same merge; verified together with F5)
+- [x] STAFF ROLES SIMPLIFICATION (2026-12-05) — tenant roles collapsed to `clinic_owner` + `clinic_member`; doctor/nurse/staff are job-title labels with identical permissions. Staff management, settings, subscription, branches and audit stay owner-only. Suspension archives the membership (data kept, account deactivated, sessions revoked) with reactivation by the owner. One user = one tenant: an existing email cannot join a second clinic. Migration `20261205110000_staff-single-role` re-points legacy memberships and backfills job titles.
 - [ ] PHASE 7 — SaaS management
 - [ ] PHASE 8 — Security and QA
 - [ ] PHASE 9 — Final delivery

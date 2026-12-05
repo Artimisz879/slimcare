@@ -105,7 +105,6 @@ export async function addStaffAction(
     fullName: formValue(formData, "fullName"),
     email: formValue(formData, "email"),
     password: formValue(formData, "password"),
-    role: formValue(formData, "role"),
     jobTitle: formValue(formData, "jobTitle"),
   });
 
@@ -126,7 +125,7 @@ export async function addStaffAction(
     revalidatePath(`/c/${ctx.clinicSlug}/staff`);
     return {
       status: "success",
-      message: `${result.staff.fullName} was added as ${result.staff.role.replaceAll("_", " ").toLowerCase()}.`,
+      message: `${result.staff.fullName} was added as ${result.staff.jobTitle ?? "a staff member"}.`,
     };
   } catch (error) {
     return actionError(error);

@@ -4,7 +4,6 @@ import {
   FormFieldType,
   ObservationType,
   Permission,
-  Role,
   TreatmentPlanStatus,
 } from "@/generated/prisma/enums";
 import { ForbiddenError, NotFoundError } from "@/lib/auth/errors";
@@ -37,12 +36,10 @@ import type {
  *   field names/counts only, never free-text clinical content.
  */
 
-const DOCTOR_ROLE = Role.DOCTOR;
-
 export function canCreateConsultation(ctx: TenantContext): boolean {
   return (
-    ctx.role === DOCTOR_ROLE &&
-    hasPermission(ctx, Permission.CONSULTATION_CREATE)
+    hasPermission(ctx, Permission.CONSULTATION_CREATE) &&
+    hasPermission(ctx, Permission.CONSULTATION_READ)
   );
 }
 
@@ -50,15 +47,11 @@ export function canReadConsultations(ctx: TenantContext): boolean {
   return hasPermission(ctx, Permission.CONSULTATION_READ);
 }
 
-function requireConsultationDoctor(
+function requireConsultationWriter(
   ctx: TenantContext,
   permission: typeof Permission.CONSULTATION_CREATE | typeof Permission.CONSULTATION_AMEND,
-  message: string,
 ): void {
   requirePermission(ctx, permission);
-  if (ctx.role !== DOCTOR_ROLE) {
-    throw new ForbiddenError(message);
-  }
 }
 
 async function findPatientInClinic(
@@ -587,11 +580,7 @@ export async function createConsultation(
   ctx: TenantContext,
   input: CreateConsultationInput,
 ): Promise<CreatedConsultation> {
-  requireConsultationDoctor(
-    ctx,
-    Permission.CONSULTATION_CREATE,
-    "Only a doctor can record consultations.",
-  );
+  requireConsultationWriter(ctx, Permission.CONSULTATION_CREATE);
   const patient = await findPatientInClinic(ctx, input.patientId);
   const observations = normaliseObservations(input.observations);
   const now = new Date();
@@ -739,7 +728,6 @@ async function canDoctorAmendChain(
   patientId: string,
 ): Promise<boolean> {
   if (
-    ctx.role !== DOCTOR_ROLE ||
     !hasPermission(ctx, Permission.CONSULTATION_AMEND)
   ) {
     return false;
@@ -762,11 +750,7 @@ export async function amendConsultation(
   ctx: TenantContext,
   input: AmendConsultationInput,
 ): Promise<AmendedConsultation> {
-  requireConsultationDoctor(
-    ctx,
-    Permission.CONSULTATION_AMEND,
-    "Only a doctor can amend consultations.",
-  );
+  requireConsultationWriter(ctx, Permission.CONSULTATION_AMEND);
   const source = await findConsultationInClinic(ctx, input.consultationId);
   const rootId = source.amendedFromId ?? source.id;
 
@@ -1120,11 +1104,7 @@ export interface ConsultationPatientOption {
 export async function listConsultationPatientOptions(
   ctx: TenantContext,
 ): Promise<ConsultationPatientOption[]> {
-  requireConsultationDoctor(
-    ctx,
-    Permission.CONSULTATION_CREATE,
-    "Only a doctor can record consultations.",
-  );
+  requireConsultationWriter(ctx, Permission.CONSULTATION_CREATE);
   return prisma.patient.findMany({
     where: {
       clinicId: ctx.clinicId,

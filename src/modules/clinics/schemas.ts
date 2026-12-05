@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { Role } from "@/generated/prisma/enums";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().default("");
@@ -141,8 +140,13 @@ export const createStaffSchema = z.object({
       `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
     )
     .max(MAX_PASSWORD_LENGTH),
-  role: z.enum(["CLINIC_ADMIN", "DOCTOR", "NURSE"]),
-  jobTitle: optionalText(80),
+  // Free text such as "Doctor", "Nurse" or "Administrator". It is the human
+  // label shown in the staff list and has no permission effect.
+  jobTitle: z
+    .string()
+    .trim()
+    .min(2, "Enter a job title, for example Doctor, Nurse or Administrator.")
+    .max(80, "Job title is too long."),
 });
 
 export const updateStaffStatusSchema = z.object({
@@ -168,37 +172,3 @@ export type GenerateRegistrationTokenInput = z.infer<
   typeof generateRegistrationTokenSchema
 >;
 
-export const STAFF_ROLE_LABELS: Record<string, string> = {
-  CLINIC_OWNER: "Clinic owner",
-  CLINIC_ADMIN: "Clinic administrator",
-  DOCTOR: "Doctor",
-  NURSE: "Nurse / assistant",
-};
-
-/**
- * Least privilege: owners may create administrators and clinicians; clinic
- * administrators may only create clinicians. Neither can create another owner
- * or a platform super admin (ARCHITECTURE §4).
- */
-export function staffRoleOptionsFor(actorRole: string): Array<{
-  value: "CLINIC_ADMIN" | "DOCTOR" | "NURSE";
-  label: string;
-}> {
-  const values =
-    actorRole === Role.CLINIC_OWNER
-      ? (["CLINIC_ADMIN", "DOCTOR", "NURSE"] as const)
-      : actorRole === Role.CLINIC_ADMIN
-        ? (["DOCTOR", "NURSE"] as const)
-        : [];
-
-  return values.map((value) => ({ value, label: STAFF_ROLE_LABELS[value] }));
-}
-
-export function canManageStaffRole(
-  actorRole: string,
-  targetRole: string,
-): boolean {
-  return staffRoleOptionsFor(actorRole).some(
-    (option) => option.value === targetRole,
-  );
-}

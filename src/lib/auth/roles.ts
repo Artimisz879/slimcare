@@ -4,20 +4,16 @@ import { ForbiddenError } from "./errors";
 /**
  * Default role capabilities, mirroring the ARCHITECTURE §4 role matrix.
  *
- * Rules encoded here:
- * - super_admin is a platform role and gets no patient/clinical access.
- * - Phase 4 explicitly grants owners/admins full patient-profile read. Medical
- *   writes stay a clinician/administrator capability; nurses can read medical
- *   history but can never write it (personal demographics are guarded
- *   separately in the patients service).
- * - Nurses never inherit doctor permissions or consultation rights.
- * - Membership-level explicit grants are added on top of these defaults by the
- *   tenant resolver; they can add capabilities but never remove the checks.
+ * There are exactly two tenant roles:
+ * - `CLINIC_MEMBER` is the single staff capability set. Every clinical and
+ *   reception workflow lives here; job titles such as "Doctor" or "Nurse" are
+ *   free-text labels and grant no extra permission.
+ * - `CLINIC_OWNER` is a member plus clinic administration (staff, settings,
+ *   subscription, branches, audit). It is a strict superset of the member set.
+ * - `SUPER_ADMIN` is a platform role and gets no clinic or patient access.
  *
- * Assignment-scoped reads (e.g. nurse reading only assigned patients) are not
- * represented as coarse permissions yet; Phase 4 follows the explicit module
- * requirement that nurses can read the patient profile but cannot write medical
- * history or consultations.
+ * Membership-level explicit grants are added on top of these defaults by the
+ * tenant resolver; they can add capabilities but never remove the checks.
  */
 
 export type RoleKey = (typeof Role)[keyof typeof Role];
@@ -37,34 +33,9 @@ const PLATFORM_PERMISSIONS: readonly PermissionKey[] = [
   Permission.SECURITY_READ,
 ];
 
-const CLINIC_OWNER_PERMISSIONS: readonly PermissionKey[] = [
+/** The single staff capability set. Identical for doctors, nurses and staff. */
+const CLINIC_MEMBER_PERMISSIONS: readonly PermissionKey[] = [
   Permission.CLINIC_READ,
-  Permission.CLINIC_PROFILE_MANAGE,
-  Permission.CLINIC_STAFF_READ,
-  Permission.CLINIC_STAFF_MANAGE,
-  Permission.CLINIC_SETTINGS_READ,
-  Permission.CLINIC_SETTINGS_MANAGE,
-  Permission.CLINIC_SUBSCRIPTION_MANAGE,
-  Permission.CLINIC_BRANCH_MANAGE,
-  Permission.PATIENT_READ,
-  Permission.PATIENT_DELETE,
-  Permission.MEDICAL_READ,
-  Permission.INTAKE_READ,
-  Permission.INTAKE_MANAGE,
-  Permission.INTAKE_SUBMISSION_READ,
-  Permission.CONSULTATION_READ,
-  Permission.PROGRESS_READ,
-  Permission.DOCUMENT_READ,
-  Permission.REPORT_READ,
-  Permission.REPORT_EXPORT,
-  Permission.AUDIT_READ,
-];
-
-const CLINIC_ADMIN_PERMISSIONS: readonly PermissionKey[] = [
-  Permission.CLINIC_READ,
-  Permission.CLINIC_STAFF_READ,
-  Permission.CLINIC_STAFF_MANAGE,
-  Permission.CLINIC_SETTINGS_READ,
   Permission.PATIENT_READ,
   Permission.PATIENT_CREATE,
   Permission.PATIENT_UPDATE,
@@ -76,7 +47,10 @@ const CLINIC_ADMIN_PERMISSIONS: readonly PermissionKey[] = [
   Permission.INTAKE_SUBMISSION_READ,
   Permission.INTAKE_SUBMISSION_REVIEW,
   Permission.CONSULTATION_READ,
+  Permission.CONSULTATION_CREATE,
+  Permission.CONSULTATION_AMEND,
   Permission.PROGRESS_READ,
+  Permission.PROGRESS_WRITE,
   Permission.DOCUMENT_READ,
   Permission.DOCUMENT_UPLOAD,
   Permission.DOCUMENT_DELETE,
@@ -86,36 +60,16 @@ const CLINIC_ADMIN_PERMISSIONS: readonly PermissionKey[] = [
   Permission.REPORT_EXPORT,
 ];
 
-const DOCTOR_PERMISSIONS: readonly PermissionKey[] = [
-  Permission.CLINIC_READ,
-  Permission.PATIENT_READ,
-  Permission.PATIENT_UPDATE,
-  Permission.MEDICAL_READ,
-  Permission.MEDICAL_WRITE,
-  Permission.INTAKE_READ,
-  Permission.INTAKE_SUBMISSION_READ,
-  Permission.CONSULTATION_READ,
-  Permission.CONSULTATION_CREATE,
-  Permission.CONSULTATION_AMEND,
-  Permission.PROGRESS_READ,
-  Permission.PROGRESS_WRITE,
-  Permission.DOCUMENT_READ,
-  Permission.DOCUMENT_UPLOAD,
-  Permission.APPOINTMENT_READ,
-  Permission.REPORT_READ,
-  Permission.REPORT_EXPORT,
-];
-
-const NURSE_PERMISSIONS: readonly PermissionKey[] = [
-  Permission.CLINIC_READ,
-  Permission.PATIENT_READ,
-  Permission.PATIENT_CREATE,
-  Permission.PATIENT_UPDATE,
-  Permission.MEDICAL_READ,
-  Permission.INTAKE_READ,
-  Permission.PROGRESS_WRITE,
-  Permission.DOCUMENT_UPLOAD,
-  Permission.APPOINTMENT_READ,
+const CLINIC_OWNER_PERMISSIONS: readonly PermissionKey[] = [
+  ...CLINIC_MEMBER_PERMISSIONS,
+  Permission.CLINIC_PROFILE_MANAGE,
+  Permission.CLINIC_STAFF_READ,
+  Permission.CLINIC_STAFF_MANAGE,
+  Permission.CLINIC_SETTINGS_READ,
+  Permission.CLINIC_SETTINGS_MANAGE,
+  Permission.CLINIC_SUBSCRIPTION_MANAGE,
+  Permission.CLINIC_BRANCH_MANAGE,
+  Permission.AUDIT_READ,
 ];
 
 export const ROLE_PERMISSIONS: Readonly<
@@ -123,25 +77,19 @@ export const ROLE_PERMISSIONS: Readonly<
 > = Object.freeze({
   [Role.SUPER_ADMIN]: PLATFORM_PERMISSIONS,
   [Role.CLINIC_OWNER]: CLINIC_OWNER_PERMISSIONS,
-  [Role.CLINIC_ADMIN]: CLINIC_ADMIN_PERMISSIONS,
-  [Role.DOCTOR]: DOCTOR_PERMISSIONS,
-  [Role.NURSE]: NURSE_PERMISSIONS,
+  [Role.CLINIC_MEMBER]: CLINIC_MEMBER_PERMISSIONS,
 });
 
 export const ROLE_LABELS: Readonly<Record<RoleKey, string>> = Object.freeze({
   [Role.SUPER_ADMIN]: "Platform administrator",
   [Role.CLINIC_OWNER]: "Clinic owner",
-  [Role.CLINIC_ADMIN]: "Clinic administrator",
-  [Role.DOCTOR]: "Doctor",
-  [Role.NURSE]: "Nurse / assistant",
+  [Role.CLINIC_MEMBER]: "Clinic member",
 });
 
 export const ALL_ROLES: readonly RoleKey[] = Object.freeze([
   Role.SUPER_ADMIN,
   Role.CLINIC_OWNER,
-  Role.CLINIC_ADMIN,
-  Role.DOCTOR,
-  Role.NURSE,
+  Role.CLINIC_MEMBER,
 ]);
 
 export function isRoleKey(value: string): value is RoleKey {

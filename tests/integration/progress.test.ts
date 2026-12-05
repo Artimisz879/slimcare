@@ -133,10 +133,10 @@ beforeAll(async () => {
   clinicAId = clinicA.id;
 
   ownerA = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_OWNER, "owner-a");
-  adminA = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_ADMIN, "admin-a");
-  doctorA = await makeUser(clinicA.id, clinicA.slug, Role.DOCTOR, "doctor-a");
-  nurseA = await makeUser(clinicA.id, clinicA.slug, Role.NURSE, "nurse-a");
-  await makeUser(clinicB.id, clinicB.slug, Role.CLINIC_ADMIN, "admin-b");
+  adminA = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_MEMBER, "admin-a");
+  doctorA = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_MEMBER, "doctor-a");
+  nurseA = await makeUser(clinicA.id, clinicA.slug, Role.CLINIC_MEMBER, "nurse-a");
+  await makeUser(clinicB.id, clinicB.slug, Role.CLINIC_MEMBER, "admin-b");
 
   patientA = await makePatient(clinicA.id, "SC-000001", "Progress Patient A");
   patientB = await makePatient(clinicB.id, "SC-000001", "Progress Patient B");

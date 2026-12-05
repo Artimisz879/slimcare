@@ -64,9 +64,9 @@ beforeAll(async () => {
   const roleNames: Array<[Role, string]> = [
     [Role.SUPER_ADMIN, "Platform administrator"],
     [Role.CLINIC_OWNER, "Clinic owner"],
-    [Role.CLINIC_ADMIN, "Clinic administrator"],
-    [Role.DOCTOR, "Doctor"],
-    [Role.NURSE, "Nurse / assistant"],
+    [Role.CLINIC_MEMBER, "Clinic administrator"],
+    [Role.CLINIC_MEMBER, "Doctor"],
+    [Role.CLINIC_MEMBER, "Nurse / assistant"],
   ];
 
   for (const [key, name] of roleNames) {
@@ -147,7 +147,7 @@ beforeAll(async () => {
     data: {
       clinicId: clinicB.id,
       userId: staffB.id,
-      roleId: roleIds.get(Role.NURSE)!,
+      roleId: roleIds.get(Role.CLINIC_MEMBER)!,
       status: MembershipStatus.ACTIVE,
       activatedAt: new Date(),
     },
@@ -156,7 +156,7 @@ beforeAll(async () => {
     data: {
       clinicId: clinicA.id,
       userId: doctorA.id,
-      roleId: roleIds.get(Role.DOCTOR)!,
+      roleId: roleIds.get(Role.CLINIC_MEMBER)!,
       status: MembershipStatus.ACTIVE,
       activatedAt: new Date(),
     },
@@ -206,20 +206,24 @@ describe("authentication against PostgreSQL", () => {
     expect(ctx.permissions).toContain(Permission.CLINIC_PROFILE_MANAGE);
     expect(ctx.permissions).toContain(Permission.CLINIC_STAFF_MANAGE);
     expect(ctx.permissions).toContain(Permission.MEDICAL_READ);
-    expect(ctx.permissions).not.toContain(Permission.MEDICAL_WRITE);
-    expect(ctx.permissions).not.toContain(Permission.CONSULTATION_CREATE);
+    expect(ctx.permissions).toContain(Permission.MEDICAL_WRITE);
+    expect(ctx.permissions).toContain(Permission.CONSULTATION_CREATE);
+    expect(ctx.permissions).toContain(Permission.AUDIT_READ);
   });
 
-  it("rejects a logged-in nurse from clinic B when resolving clinic A", async () => {
+  it("rejects a logged-in member from clinic B when resolving clinic A", async () => {
     const result = await login({ email: staffB.email, password: TEST_PASSWORD });
     requireOk(result);
 
     const auth = await authFor(result.token);
 
     const clinicBCtx = await resolveTenantContext(auth, clinicB.slug);
-    expect(clinicBCtx.role).toBe(Role.NURSE);
+    expect(clinicBCtx.role).toBe(Role.CLINIC_MEMBER);
+    // Members carry the full clinical set but never clinic administration.
     expect(clinicBCtx.permissions).toContain(Permission.MEDICAL_READ);
-    expect(clinicBCtx.permissions).not.toContain(Permission.MEDICAL_WRITE);
+    expect(clinicBCtx.permissions).toContain(Permission.MEDICAL_WRITE);
+    expect(clinicBCtx.permissions).not.toContain(Permission.CLINIC_STAFF_MANAGE);
+    expect(clinicBCtx.permissions).not.toContain(Permission.AUDIT_READ);
 
     await expect(resolveTenantContext(auth, clinicA.slug)).rejects.toBeInstanceOf(
       NotFoundError,
@@ -239,12 +243,12 @@ describe("authentication against PostgreSQL", () => {
     const auth = await authFor(created.token);
     const ctx: TenantContext = await resolveTenantContext(auth, clinicA.slug);
 
-    expect(ctx.role).toBe(Role.DOCTOR);
+    expect(ctx.role).toBe(Role.CLINIC_MEMBER);
     expect(() => requirePermission(ctx, Permission.MEDICAL_READ)).not.toThrow();
     expect(() =>
       requirePermission(ctx, Permission.CLINIC_STAFF_MANAGE),
     ).toThrow(ForbiddenError);
-    expect(() => requireRoleFromContext(ctx, [Role.DOCTOR])).not.toThrow();
+    expect(() => requireRoleFromContext(ctx, [Role.CLINIC_MEMBER])).not.toThrow();
     expect(() => requireRoleFromContext(ctx, [Role.CLINIC_OWNER])).toThrow(
       ForbiddenError,
     );

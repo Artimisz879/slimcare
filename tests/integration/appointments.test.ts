@@ -83,9 +83,9 @@ beforeAll(async () => {
   clinicB = await makeClinic("b");
 
   const roleRow = await prisma.roleDefinition.upsert({
-    where: { key: Role.CLINIC_ADMIN },
+    where: { key: Role.CLINIC_MEMBER },
     update: {},
-    create: { key: Role.CLINIC_ADMIN, name: "clinic admin", isSystem: true },
+    create: { key: Role.CLINIC_MEMBER, name: "clinic admin", isSystem: true },
   });
   const user = await prisma.user.create({
     data: {

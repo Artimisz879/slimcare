@@ -12,7 +12,6 @@ import { generateToken, hashToken, tokenPrefix } from "@/lib/auth/token";
 import { recordTenantViolation } from "@/lib/security/tenant";
 import { seedDefaultIntakeForm } from "@/modules/intake/default-form";
 import {
-  canManageStaffRole,
   type ClinicProfileInput,
   type CreateClinicInput,
   type CreateStaffInput,
@@ -451,12 +450,16 @@ export interface StaffMember {
 
 export async function listStaff(ctx: TenantContext): Promise<StaffMember[]> {
   requirePermission(ctx, Permission.CLINIC_STAFF_READ);
-  if (ctx.role !== Role.CLINIC_OWNER && ctx.role !== Role.CLINIC_ADMIN) {
-    throw new ForbiddenError("Only clinic owners and administrators can view staff.");
+  if (ctx.role !== Role.CLINIC_OWNER) {
+    throw new ForbiddenError("Only the clinic owner can view staff.");
   }
 
   const memberships = await prisma.clinicMembership.findMany({
-    where: { clinicId: ctx.clinicId, deletedAt: null },
+    where: {
+      clinicId: ctx.clinicId,
+      deletedAt: null,
+      status: { in: ["ACTIVE", "SUSPENDED"] },
+    },
     include: {
       user: { select: { id: true, fullName: true, email: true, status: true } },
       role: { select: { key: true } },
@@ -482,7 +485,7 @@ export type CreateStaffResult =
   | { ok: true; staff: StaffMember }
   | {
       ok: false;
-      code: "role_not_allowed" | "email_in_use" | "weak_password";
+      code: "email_in_use" | "weak_password";
       message: string;
     };
 
@@ -491,11 +494,8 @@ export async function createStaff(
   input: CreateStaffInput,
 ): Promise<CreateStaffResult> {
   requirePermission(ctx, Permission.CLINIC_STAFF_MANAGE);
-  if (ctx.role !== Role.CLINIC_OWNER && ctx.role !== Role.CLINIC_ADMIN) {
-    throw new ForbiddenError("Only clinic owners and administrators can add staff.");
-  }
-  if (!canManageStaffRole(ctx.role, input.role)) {
-    throw new ForbiddenError("Your role cannot assign that staff role.");
+  if (ctx.role !== Role.CLINIC_OWNER) {
+    throw new ForbiddenError("Only the clinic owner can add staff.");
   }
 
   const policy = checkPasswordPolicy(input.password);
@@ -515,25 +515,24 @@ export async function createStaff(
     return {
       ok: false,
       code: "email_in_use",
-      message: "An account with that email already exists.",
+      message:
+        "That email is already registered to an account. Use a different email address for this staff member.",
     };
   }
 
   const now = new Date();
   const passwordHash = await hashPassword(input.password);
+  const jobTitle = input.jobTitle.trim();
 
   const membership = await prisma.$transaction(async (tx) => {
+    // One user belongs to one tenant, so every new staff account is a plain
+    // CLINIC_MEMBER. The job title is a label only and confers no permission.
     const role = await tx.roleDefinition.upsert({
-      where: { key: input.role },
+      where: { key: Role.CLINIC_MEMBER },
       update: {},
       create: {
-        key: input.role,
-        name:
-          input.role === "CLINIC_ADMIN"
-            ? "Clinic administrator"
-            : input.role === "DOCTOR"
-              ? "Doctor"
-              : "Nurse / assistant",
+        key: Role.CLINIC_MEMBER,
+        name: "Clinic member",
         isSystem: true,
       },
     });
@@ -554,7 +553,7 @@ export async function createStaff(
         userId: user.id,
         roleId: role.id,
         status: "ACTIVE",
-        jobTitle: blankToNull(input.jobTitle),
+        jobTitle,
         invitedById: ctx.userId,
         activatedAt: now,
       },
@@ -571,8 +570,8 @@ export async function createStaff(
         action: "clinic.staff.created",
         entityType: "clinic_membership",
         entityId: createdMembership.id,
-        summary: `Staff account created for ${user.email} with role ${input.role}`,
-        changes: { role: input.role, jobTitle: blankToNull(input.jobTitle) },
+        summary: `Staff account created for ${user.email} (${jobTitle})`,
+        changes: { jobTitle, role: Role.CLINIC_MEMBER },
         requestId: ctx.requestId,
       },
     });
@@ -602,8 +601,8 @@ export async function setStaffStatus(
   input: UpdateStaffStatusInput,
 ): Promise<StaffMember> {
   requirePermission(ctx, Permission.CLINIC_STAFF_MANAGE);
-  if (ctx.role !== Role.CLINIC_OWNER && ctx.role !== Role.CLINIC_ADMIN) {
-    throw new ForbiddenError("Only clinic owners and administrators can change staff access.");
+  if (ctx.role !== Role.CLINIC_OWNER) {
+    throw new ForbiddenError("Only the clinic owner can change staff access.");
   }
 
   const membership = await prisma.clinicMembership.findUnique({
@@ -634,12 +633,6 @@ export async function setStaffStatus(
   if (membership.userId === ctx.userId) {
     throw new ForbiddenError("You cannot change your own access.");
   }
-  if (
-    ctx.role === Role.CLINIC_ADMIN &&
-    membership.role.key === Role.CLINIC_ADMIN
-  ) {
-    throw new ForbiddenError("Clinic administrators cannot change another administrator.");
-  }
 
   const now = new Date();
   const updated = await prisma.$transaction(async (tx) => {
@@ -655,9 +648,15 @@ export async function setStaffStatus(
       },
     });
 
+    // One user = one tenant. Suspending deactivates the account and restores it
+    // on reactivation; all rows (patients, audits, etc.) are left untouched.
+    await tx.user.update({
+      where: { id: membership.userId },
+      data: { status: input.status === "ACTIVE" ? "ACTIVE" : "SUSPENDED" },
+    });
+
     if (input.status === "SUSPENDED") {
-      // Only sessions scoped to this clinic are revoked; the user may still
-      // belong to another clinic workspace.
+      // Only sessions scoped to this clinic are revoked.
       await tx.userSession.updateMany({
         where: {
           userId: membership.userId,
@@ -679,7 +678,7 @@ export async function setStaffStatus(
         entityType: "clinic_membership",
         entityId: membership.id,
         summary: `Staff access ${input.status.toLowerCase()} for ${membership.user.email}`,
-        changes: { role: membership.role.key, status: input.status },
+        changes: { jobTitle: membership.jobTitle, status: input.status },
         requestId: ctx.requestId,
       },
     });

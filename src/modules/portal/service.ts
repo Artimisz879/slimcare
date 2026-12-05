@@ -1168,7 +1168,8 @@ export async function getPortalClinicInfo(
           clinicId: ctx.clinicId,
           status: "ACTIVE",
           deletedAt: null,
-          role: { key: "DOCTOR" },
+          // Roles no longer encode "doctor"; the job title is the label.
+          jobTitle: { contains: "doctor", mode: "insensitive" },
         },
         orderBy: { createdAt: "asc" },
         select: { user: { select: { fullName: true } } },

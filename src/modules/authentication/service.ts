@@ -40,6 +40,7 @@ export type LoginFailureCode =
   | "invalid_credentials"
   | "rate_limited"
   | "account_inactive"
+  | "membership_suspended"
   | "mfa_required"
   | "mfa_invalid"
   | "no_membership";
@@ -167,6 +168,22 @@ export async function login(input: LoginInput): Promise<LoginResult> {
   }
 
   if (user.status !== "ACTIVE") {
+    // Only reached after a correct password, so this does not leak account
+    // existence. A suspended membership gets a distinct, actionable message.
+    const suspendedMembership = await prisma.clinicMembership.findFirst({
+      where: {
+        userId: user.id,
+        status: "SUSPENDED",
+        deletedAt: null,
+        clinic: {
+          status: "ACTIVE",
+          deletedAt: null,
+          ...(input.clinicSlug ? { slug: input.clinicSlug } : {}),
+        },
+      },
+      select: { id: true },
+    });
+
     await recordLoginAttempt({ email, ipHash: input.ipHash, succeeded: true, now });
     await recordSecurityEvent({
       eventType: "LOGIN_FAILED",
@@ -175,6 +192,16 @@ export async function login(input: LoginInput): Promise<LoginResult> {
       userId: user.id,
       ipHash: input.ipHash,
     });
+
+    if (suspendedMembership) {
+      return {
+        ok: false,
+        code: "membership_suspended",
+        message:
+          "Your access to this clinic has been suspended by the owner. Ask the owner to restore it.",
+      };
+    }
+
     return {
       ok: false,
       code: "account_inactive",

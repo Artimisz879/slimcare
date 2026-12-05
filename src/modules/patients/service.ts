@@ -44,19 +44,18 @@ import type {
  */
 
 const PERSONAL_EDITOR_ROLES: readonly RoleType[] = [
-  Role.CLINIC_ADMIN,
-  Role.DOCTOR,
-  Role.NURSE,
+  Role.CLINIC_OWNER,
+  Role.CLINIC_MEMBER,
 ];
 
 const MEDICAL_EDITOR_ROLES: readonly RoleType[] = [
-  Role.CLINIC_ADMIN,
-  Role.DOCTOR,
+  Role.CLINIC_OWNER,
+  Role.CLINIC_MEMBER,
 ];
 
 const ARCHIVE_ROLES: readonly RoleType[] = [
   Role.CLINIC_OWNER,
-  Role.CLINIC_ADMIN,
+  Role.CLINIC_MEMBER,
 ];
 
 export function canCreatePatient(ctx: TenantContext): boolean {

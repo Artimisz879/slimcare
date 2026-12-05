@@ -18,9 +18,7 @@ datasource db {
 enum Role {
   SUPER_ADMIN  @map("super_admin")
   CLINIC_OWNER @map("clinic_owner")
-  CLINIC_ADMIN @map("clinic_admin")
-  DOCTOR       @map("doctor")
-  NURSE        @map("nurse")
+  CLINIC_MEMBER @map("clinic_member")
 }
 
 enum Permission {
