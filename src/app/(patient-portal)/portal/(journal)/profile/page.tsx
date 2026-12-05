@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Building2, Phone, ShieldCheck, UserRound } from "lucide-react";
 import { DoctorNoteCard, SectionHeading } from "@/components/portal/dashboard-cards";
 import { formatAnswer, formatDateTime } from "@/components/portal/format";
+import { InstallApp } from "@/components/pwa/install-app";
 import { PatientGoalForm } from "@/components/portal/patient-goal-form";
 import { PatientPasswordForm } from "@/components/portal/patient-password-form";
 import { getGoogleLinkStatus } from "@/modules/authentication/patient-google";
@@ -186,6 +187,8 @@ async function ProfileContent() {
         </section>
 
         <PatientPasswordForm />
+
+        <InstallApp tone="journal" />
 
         <p className="pb-2 text-center text-[11px] leading-5 text-slate-400">
           SlimCare keeps your record private to your clinic. We never share your data

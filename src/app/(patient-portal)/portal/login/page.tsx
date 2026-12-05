@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PatientLoginForm } from "@/components/portal/patient-login-form";
+import { InstallApp } from "@/components/pwa/install-app";
 import { getOptionalPatientAuth } from "@/lib/auth/patient-guards";
 import { isGoogleSignInConfigured } from "@/modules/authentication/google";
 
@@ -72,6 +73,9 @@ export default function PatientLoginPage({
           <LoginBanners searchParams={searchParams} />
         </Suspense>
         <PatientLoginForm googleEnabled={isGoogleSignInConfigured()} />
+        <div className="mt-4">
+          <InstallApp />
+        </div>
       </div>
       <p className="mt-6 text-center text-xs leading-5 text-slate-500">
         Clinic staff sign in{" "}
