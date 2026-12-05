@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { connection } from "next/server";
 import { Bell, LogOut } from "lucide-react";
 import { JournalBottomNav, JournalNav } from "@/components/portal/journal/journal-nav";
+import { Bloom } from "@/components/brand/bloom";
 import { dayLabel } from "@/components/portal/journal/trend";
 import { getOptionalPatientAuth } from "@/lib/auth/patient-guards";
 import { clinicDateOnly } from "@/modules/portal/daily";
@@ -39,16 +40,7 @@ export default async function JournalLayout({ children }: { children: ReactNode 
 
       <aside className="pj-rail">
         <Link href="/portal" className="pj-brand">
-          <svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: "1.15em", height: "1.15em" }}>
-            <g fill="currentColor">
-              <ellipse cx="12" cy="7.1" rx="2.5" ry="3.7" />
-              <ellipse cx="12" cy="7.1" rx="2.5" ry="3.7" transform="rotate(72 12 12)" />
-              <ellipse cx="12" cy="7.1" rx="2.5" ry="3.7" transform="rotate(144 12 12)" />
-              <ellipse cx="12" cy="7.1" rx="2.5" ry="3.7" transform="rotate(216 12 12)" />
-              <ellipse cx="12" cy="7.1" rx="2.5" ry="3.7" transform="rotate(288 12 12)" />
-            </g>
-            <circle cx="12" cy="12" r="1.9" fill="currentColor" fillOpacity="0.38" />
-          </svg>{" "}
+          <Bloom style={{ width: "1.15em", height: "1.15em" }} />{" "}
           SlimCare
         </Link>
         <JournalNav />
