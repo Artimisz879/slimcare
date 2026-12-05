@@ -647,3 +647,23 @@ The two live patients had no `patient_identities` row, so "Continue with Google"
 Open design question (owner): whether one email may hold accounts at two clinics. Current
 schema allows it (`patient_identities` unique on provider+subject+clinicId, sessions scoped by
 clinic); today a second match produces `email_conflict`.
+
+## PHASE 10G.1 — clinic chooser + registration notice (2026-12-05)
+
+Rule (owner decision): one email = one patient record **per clinic**. The same Google
+account may hold records at several clinics, each with its own record and session. No clinic
+can veto another clinic's registration.
+
+- `signInWithGoogle` now separates two cases it used to lump together: the same email on two
+  records **inside one clinic** (`email_conflict`, a data-entry error the clinic must fix) and
+  the same email at **different clinics** (`clinic_choice_required`, with the clinic list).
+- `/portal/choose-clinic` (sealed 10-minute token) serves both `choose` (pick a clinic to open)
+  and `registered_elsewhere` (a new registration whose Google email already exists elsewhere:
+  "Open my journal at X" or "Continue registering here"). Clinic names only — no patient data.
+- `/portal/auth/google/start` accepts `?clinic=<id>` (ACTIVE clinics only) and
+  `?accept_existing=1`; both travel in the sealed OAuth state.
+- Tests: unit `portal-oauth` 3 new (round-trip, registration shape, tampered token), integration
+  `google-link` 14 (chooser instead of error, scoped retry links the chosen clinic, same-clinic
+  duplicate refused). tsc, eslint, next build clean.
+- Live: build `haWa2xeDeWQ31wwQmCdiy`; `/portal/choose-clinic` 200 with and without a token.
+  Measured 0 horizontal overflow at 360/390/430 with Playwright.
