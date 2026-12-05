@@ -10,7 +10,10 @@ import {
   OAUTH_STATE_COOKIE,
   REGISTRATION_CLAIM_COOKIE,
   openOAuthState,
+  sealClinicChoice,
 } from "@/modules/authentication/portal-oauth";
+import { ClinicStatus } from "@/generated/prisma/enums";
+import prisma from "@/lib/database";
 import {
   GoogleLinkError,
   signInWithGoogle,
@@ -59,6 +62,42 @@ export async function GET(request: Request) {
   }
 
   try {
+    // A patient registering at this clinic may already hold an account elsewhere with
+    // the same verified email. Tell them and let them choose — never link silently.
+    if (state.mode === "register" && state.clinicId && state.returnTo !== "accept_existing") {
+      const googleEmail = identity.email?.trim();
+      if (googleEmail && identity.emailVerified) {
+        const elsewhere = await prisma.clinic.findMany({
+          where: {
+            status: ClinicStatus.ACTIVE,
+            id: { not: state.clinicId },
+            patients: {
+              some: {
+                email: { equals: googleEmail, mode: "insensitive" },
+                deletedAt: null,
+                archivedAt: null,
+              },
+            },
+          },
+          select: { id: true, name: true },
+        });
+        if (elsewhere.length > 0) {
+          const pending = await prisma.clinic.findUnique({
+            where: { id: state.clinicId },
+            select: { id: true, name: true },
+          });
+          const choice = await sealClinicChoice({
+            kind: "registered_elsewhere",
+            clinics: elsewhere,
+            pendingClinic: pending ?? undefined,
+          });
+          return NextResponse.redirect(
+            new URL(`/portal/choose-clinic?t=${encodeURIComponent(choice)}`, base),
+          );
+        }
+      }
+    }
+
     const result = await signInWithGoogle({
       identity,
       mode: state.mode,
@@ -80,7 +119,15 @@ export async function GET(request: Request) {
     if (notice) target.searchParams.set("notice", notice);
     return NextResponse.redirect(target);
   } catch (error) {
-    if (error instanceof GoogleLinkError) return fail(error.code);
+    if (error instanceof GoogleLinkError) {
+      if (error.code === "clinic_choice_required" && error.clinics && error.clinics.length > 0) {
+        const choice = await sealClinicChoice({ kind: "choose", clinics: error.clinics });
+        return NextResponse.redirect(
+          new URL(`/portal/choose-clinic?t=${encodeURIComponent(choice)}`, base),
+        );
+      }
+      return fail(error.code);
+    }
     return fail("signin_failed");
   }
 }

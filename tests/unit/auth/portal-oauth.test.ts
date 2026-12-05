@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  openClinicChoice,
   openOAuthState,
   openRegistrationClaim,
+  sealClinicChoice,
   sealOAuthState,
   sealRegistrationClaim,
 } from "@/modules/authentication/portal-oauth";
@@ -61,5 +63,44 @@ describe("registration claim cookie", () => {
   it("rejects garbage", async () => {
     expect(await openRegistrationClaim("nope")).toBeNull();
     expect(await openRegistrationClaim(undefined)).toBeNull();
+  });
+});
+
+describe("clinic choice token", () => {
+  it("round-trips the clinic list without patient data", async () => {
+    const sealed = await sealClinicChoice({
+      kind: "choose",
+      clinics: [
+        { id: "c-1", name: "Huda Clinic" },
+        { id: "c-2", name: "Klinik B" },
+      ],
+    });
+    const opened = await openClinicChoice(sealed);
+    expect(opened).toEqual({
+      kind: "choose",
+      clinics: [
+        { id: "c-1", name: "Huda Clinic" },
+        { id: "c-2", name: "Klinik B" },
+      ],
+      pendingClinic: undefined,
+    });
+  });
+
+  it("keeps the registration notice shape", async () => {
+    const sealed = await sealClinicChoice({
+      kind: "registered_elsewhere",
+      clinics: [{ id: "c-1", name: "Huda Clinic" }],
+      pendingClinic: { id: "c-2", name: "Klinik B" },
+    });
+    expect(await openClinicChoice(sealed)).toEqual({
+      kind: "registered_elsewhere",
+      clinics: [{ id: "c-1", name: "Huda Clinic" }],
+      pendingClinic: { id: "c-2", name: "Klinik B" },
+    });
+  });
+
+  it("rejects a missing or tampered token", async () => {
+    expect(await openClinicChoice(undefined)).toBeNull();
+    expect(await openClinicChoice("not-a-token")).toBeNull();
   });
 });

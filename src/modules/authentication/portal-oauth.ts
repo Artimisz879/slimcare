@@ -95,3 +95,58 @@ export async function openRegistrationClaim(
     return null;
   }
 }
+
+/**
+ * Clinic chooser. A verified email that exists at more than one clinic is not an
+ * error — the patient picks the clinic instead. The choice travels back in the
+ * URL (clinic ids and names only, never patient data), sealed and short-lived.
+ */
+export const CLINIC_CHOICE_TTL_SECONDS = 10 * 60;
+
+export interface ClinicChoice {
+  /**
+   * `choose` — the email exists at several clinics, pick one to open.
+   * `registered_elsewhere` — a new registration is about to finish at one clinic while
+   * the same email already has an account at another; tell the patient before we link.
+   */
+  kind: "choose" | "registered_elsewhere";
+  clinics: { id: string; name: string }[];
+  pendingClinic?: { id: string; name: string };
+}
+
+export async function sealClinicChoice(choice: ClinicChoice): Promise<string> {
+  return new EncryptJWT({
+    kind: choice.kind,
+    clinics: choice.clinics,
+    pendingClinic: choice.pendingClinic,
+  })
+    .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+    .setIssuedAt()
+    .setExpirationTime(`${CLINIC_CHOICE_TTL_SECONDS}s`)
+    .encrypt(encryptionKey());
+}
+
+export async function openClinicChoice(token: string | undefined): Promise<ClinicChoice | null> {
+  if (!token) return null;
+  try {
+    const { payload } = await jwtDecrypt(token, encryptionKey());
+    const rows = payload.clinics;
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const clinics = rows.flatMap((row) => {
+      if (typeof row !== "object" || row === null) return [];
+      const candidate = row as { id?: unknown; name?: unknown };
+      if (typeof candidate.id !== "string" || typeof candidate.name !== "string") return [];
+      return [{ id: candidate.id, name: candidate.name }];
+    });
+    if (clinics.length !== rows.length) return null;
+    const kind = payload.kind === "registered_elsewhere" ? "registered_elsewhere" : "choose";
+    const pending = payload.pendingClinic as { id?: unknown; name?: unknown } | undefined;
+    const pendingClinic =
+      pending && typeof pending.id === "string" && typeof pending.name === "string"
+        ? { id: pending.id, name: pending.name }
+        : undefined;
+    return { kind, clinics, pendingClinic };
+  } catch {
+    return null;
+  }
+}

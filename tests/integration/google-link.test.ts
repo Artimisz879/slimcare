@@ -281,17 +281,46 @@ describe("google sign-in by verified email", () => {
     expect(audit.changes).toMatchObject({ mode: "signin", match: "verified_email" });
   });
 
-  it("refuses the email when it sits on two patient records", async () => {
+  it("asks which clinic to open when the email exists at two clinics", async () => {
     const email = `two${mailSuffix}`;
-    await makeLegacyPatient(clinicA, "two-a", email);
-    await makeLegacyPatient(clinicB, "two-b", email);
+    const patientInA = await makeLegacyPatient(clinicA, "two-a", email);
+    const patientInB = await makeLegacyPatient(clinicB, "two-b", email);
     const subject = `sub-${suffix}-legacy-two`;
 
-    await expect(
-      signInWithGoogle({ identity: identity(subject, email), mode: "signin" }),
-    ).rejects.toMatchObject({ code: "email_conflict" });
+    const error = await signInWithGoogle({
+      identity: identity(subject, email),
+      mode: "signin",
+    }).catch((caught: unknown) => caught);
 
+    expect(error).toBeInstanceOf(GoogleLinkError);
+    expect(error).toMatchObject({ code: "clinic_choice_required" });
+    expect(
+      (error as GoogleLinkError).clinics?.map((row) => row.id).sort(),
+    ).toEqual([clinicA, clinicB].sort());
     expect(await prisma.patientIdentity.count({ where: { subject } })).toBe(0);
+
+    // The patient picks one clinic; the retry is scoped to it and links the right record.
+    const result = await signInWithGoogle({
+      identity: identity(subject, email),
+      mode: "signin",
+      clinicId: clinicB,
+    });
+    expect(result.clinicId).toBe(clinicB);
+    expect(result.patientId).toBe(patientInB);
+    expect(result.patientId).not.toBe(patientInA);
+  });
+
+  it("refuses an email duplicated inside one clinic", async () => {
+    const email = `dup${mailSuffix}`;
+    await makeLegacyPatient(clinicA, "dup-1", email);
+    await makeLegacyPatient(clinicA, "dup-2", email);
+
+    await expect(
+      signInWithGoogle({
+        identity: identity(`sub-${suffix}-legacy-dup`, email),
+        mode: "signin",
+      }),
+    ).rejects.toMatchObject({ code: "email_conflict" });
   });
 
   it("refuses an unverified Google email", async () => {

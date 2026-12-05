@@ -16,6 +16,8 @@ import {
 import { getPatientSessionTokenCookie } from "@/lib/auth/patient-cookies";
 import { findValidPatientSession } from "@/lib/auth/patient-session";
 import { getPublicOrigin, isProduction } from "@/lib/auth/config";
+import { ClinicStatus } from "@/generated/prisma/enums";
+import prisma from "@/lib/database";
 
 /**
  * Starts the Google sign-in round-trip.
@@ -40,6 +42,8 @@ export async function GET(request: Request) {
   let patientId: string | undefined;
   let clinicId: string | undefined;
   let accountId: string | undefined;
+  /** `accept_existing` = the patient was told this email is already used at another clinic and chose to continue. */
+  const returnTo = url.searchParams.get("accept_existing") === "1" ? "accept_existing" : undefined;
 
   if (requestedMode === "link") {
     const token = await getPatientSessionTokenCookie();
@@ -65,6 +69,18 @@ export async function GET(request: Request) {
   const nonce = randomToken(24);
   const { verifier, challenge } = await createPkcePair();
 
+  // The clinic chooser sends the patient back here with the clinic they picked.
+  // Only an ACTIVE clinic is accepted, and it is used solely to scope which
+  // patient record the verified email may attach to.
+  const requestedClinic = url.searchParams.get("clinic");
+  if (!clinicId && requestedClinic) {
+    const clinic = await prisma.clinic.findFirst({
+      where: { id: requestedClinic, status: ClinicStatus.ACTIVE },
+      select: { id: true },
+    });
+    clinicId = clinic?.id;
+  }
+
   const sealed = await sealOAuthState({
     state,
     nonce,
@@ -73,6 +89,7 @@ export async function GET(request: Request) {
     patientId,
     clinicId,
     accountId,
+    returnTo,
   });
 
   store.set(OAUTH_STATE_COOKIE, sealed, {

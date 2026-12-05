@@ -24,10 +24,13 @@ export class GoogleLinkError extends Error {
       | "already_linked"
       | "account_not_found"
       | "account_suspended"
+      | "clinic_choice_required"
       | "email_conflict"
       | "unverified_email"
       | "patient_not_found",
     message: string,
+    /** Populated for `clinic_choice_required`: the clinics this email exists at. */
+    readonly clinics?: { id: string; name: string }[],
   ) {
     super(message);
     this.name = "GoogleLinkError";
@@ -174,8 +177,9 @@ export async function signInWithGoogle(
         deletedAt: null,
         archivedAt: null,
         clinic: { status: ClinicStatus.ACTIVE },
+        ...(input.clinicId ? { clinicId: input.clinicId } : {}),
       },
-      select: { id: true, clinicId: true, clinic: { select: { name: true } } },
+      select: { id: true, clinicId: true, clinic: { select: { id: true, name: true } } },
       take: 5,
     });
 
@@ -186,10 +190,27 @@ export async function signInWithGoogle(
       );
     }
     if (matches.length > 1) {
-      const clinics = [...new Set(matches.map((row) => row.clinic.name))].join(", ");
+      const perClinic = new Map<string, { name: string; count: number }>();
+      for (const row of matches) {
+        const seen = perClinic.get(row.clinicId);
+        perClinic.set(row.clinicId, {
+          name: row.clinic.name,
+          count: (seen?.count ?? 0) + 1,
+        });
+      }
+      // Two records with the same email at ONE clinic is a data-entry mistake the
+      // clinic has to resolve; the patient cannot choose their way out of it.
+      const duplicated = [...perClinic.values()].find((row) => row.count > 1);
+      if (duplicated) {
+        throw new GoogleLinkError(
+          "email_conflict",
+          `This email is registered on more than one patient record at ${duplicated.name}. Contact the clinic so they can correct it.`,
+        );
+      }
       throw new GoogleLinkError(
-        "email_conflict",
-        `This email is registered with more than one patient record (${clinics}). Contact your clinic to correct it.`,
+        "clinic_choice_required",
+        "This email is registered with more than one clinic. Choose the clinic you want to open.",
+        [...perClinic.entries()].map(([id, row]) => ({ id, name: row.name })),
       );
     }
 
