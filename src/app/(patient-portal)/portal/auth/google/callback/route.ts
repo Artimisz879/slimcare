@@ -57,7 +57,14 @@ export async function GET(request: Request) {
       nonce: state.nonce,
     });
   } catch (error) {
-    if (error instanceof GoogleAuthError) return fail(error.code);
+    if (error instanceof GoogleAuthError) {
+      console.error("[google-callback] auth", error.code);
+      return fail(error.code);
+    }
+    console.error(
+      "[google-callback] verify-failed",
+      error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    );
     return fail("google_failed");
   }
 
@@ -120,6 +127,7 @@ export async function GET(request: Request) {
     return NextResponse.redirect(target);
   } catch (error) {
     if (error instanceof GoogleLinkError) {
+      console.error("[google-callback] link", error.code, error.message);
       if (error.code === "clinic_choice_required" && error.clinics && error.clinics.length > 0) {
         const choice = await sealClinicChoice({ kind: "choose", clinics: error.clinics });
         return NextResponse.redirect(
@@ -128,6 +136,10 @@ export async function GET(request: Request) {
       }
       return fail(error.code);
     }
+    console.error(
+      "[google-callback] unhandled",
+      error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    );
     return fail("signin_failed");
   }
 }
