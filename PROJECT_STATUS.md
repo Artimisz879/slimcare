@@ -627,3 +627,23 @@ portal's soft rose/blush theme; no teal or green remains.
   icon; `BrandMark` and the patient journal rail both use it.
 - Measured contrast (already validated by the portal): ink 14.1:1, body 5.5:1, white on
   brand-700 #8c3248 7.4:1.
+
+## PHASE 10G — Google sign-in for accounts registered before Google (2026-12-05)
+
+The two live patients had no `patient_identities` row, so "Continue with Google" answered
+`account_not_found` — by design, because `mode: "signin"` never created a link.
+
+- `signInWithGoogle` now accepts a first sign-in when Google returns a **verified** email that
+  matches exactly ONE live patient record (`deletedAt`/`archivedAt` null, clinic ACTIVE) which
+  already owns a **portal account**; it creates the identity, audits
+  `patient.google_linked` with `changes {mode:"signin", match:"verified_email"}` and issues a
+  normal clinic-scoped session.
+- Refusals keep their own codes: `email_conflict` (same email on 2+ records, message names the
+  clinics), `unverified_email`, `account_not_found`, `account_suspended`.
+- Integration tests: `tests/integration/google-link.test.ts` now 13 checks (5 new).
+- Verified locally: tsc, eslint, next build, 13/13. Deployed (`build_id -sqzkNTtP1xoPTIhdixTy`),
+  live `/portal/login` 200.
+
+Open design question (owner): whether one email may hold accounts at two clinics. Current
+schema allows it (`patient_identities` unique on provider+subject+clinicId, sessions scoped by
+clinic); today a second match produces `email_conflict`.
