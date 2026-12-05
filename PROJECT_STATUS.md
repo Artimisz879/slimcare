@@ -613,3 +613,17 @@ so no link between the two domains remains.
 - Session cookies are host-only, so every existing session ended at the switch — expected, no
   accounts exist outside demo data yet.
 - Google OAuth has NOT been registered yet; register redirect URIs for `slimcare.my` only.
+
+## DESIGN — one rose palette for every surface (2026-12-05)
+
+Owner decision: staff clinic, platform admin, auth and public screens adopt the patient
+portal's soft rose/blush theme; no teal or green remains.
+
+- `src/app/globals.css` `@theme`: rose `brand-*` scale (#fdf1ec … #33131e), warm `slate-*`
+  neutrals, sage `emerald-*` for positive states, canvas #fdf7f2, ink #33222a. The `.portal-theme`
+  block re-declares the same values, so the patient surface renders identically.
+- Hardcoded teal removed from the staff progress charts and the PDF report default brand colour.
+- Brand mark is one five-petal bloom (`src/components/brand/bloom.tsx`) drawn to match the app
+  icon; `BrandMark` and the patient journal rail both use it.
+- Measured contrast (already validated by the portal): ink 14.1:1, body 5.5:1, white on
+  brand-700 #8c3248 7.4:1.

@@ -3,6 +3,13 @@
 **Status:** target design baseline for Phase 1. Source of truth: `REQUIREMENTS.md` §§4, 5, 8–10, 13, 14. Work status: `PROJECT_STATUS.md`.
 **Shape:** modular monolith — one Next.js application, one PostgreSQL database, one deployable unit. No microservices, no required external queue, storage or email provider in local development.
 
+**Palette decision (2026-12-05, owner):** every surface uses the patient portal's soft rose/blush
+palette. `REQUIREMENTS.md` §3 originally asked for teal; that line is superseded — the rose
+scale (`brand-*`), warm neutrals (`slate-*`) and sage positive states now live in the global
+`@theme` block in `src/app/globals.css`, and `.portal-theme` re-declares the same values so the
+patient surface is unchanged. Do not reintroduce teal utilities or hardcoded teal hex in new
+components; use `brand-*` tokens.
+
 ## 1. Stack and runtime constraints
 
 | Layer | Choice | Notes |
