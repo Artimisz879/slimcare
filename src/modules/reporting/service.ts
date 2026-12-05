@@ -130,7 +130,7 @@ async function loadClinic(ctx: TenantContext): Promise<ReportClinic> {
     brandColor:
       typeof branding?.brandColor === "string"
         ? branding.brandColor
-        : "#0d9488",
+        : "#a93f58",
     logoKey: clinic.logoKey,
   };
 }

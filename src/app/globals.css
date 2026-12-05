@@ -1,38 +1,64 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   SlimCare design tokens (REQUIREMENTS §3)
-   - teal primary scale, neutral slate surfaces, restrained radii/shadows
+   SlimCare design tokens
+   - one palette for every surface since 2026-12-05: soft rose/blush, warm
+     neutrals, sage for positive states — the patient portal's palette, promoted
+     to the global scale so staff, platform admin and auth screens match it.
    - Inter is loaded in src/app/layout.tsx via next/font
+   Contrast (measured, same values the portal validated): ink #33222a on canvas
+   #fdf7f2 14.1:1 · body #7a5d64 on canvas 5.5:1 · white on brand-600 #a93f58
+   5.9:1 · white on brand-700 #8c3248 7.4:1. Pastels are surfaces, never text.
 --------------------------------------------------------------------------- */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
-  --color-brand-50: #f0fdfa;
-  --color-brand-100: #ccfbf1;
-  --color-brand-200: #99f6e4;
-  --color-brand-300: #5eead4;
-  --color-brand-400: #2dd4bf;
-  --color-brand-500: #14b8a6;
-  --color-brand-600: #0d9488;
-  --color-brand-700: #0f766e;
-  --color-brand-800: #115e59;
-  --color-brand-900: #134e4a;
-  --color-brand-950: #042f2e;
+  /* brand scale → rose / blush */
+  --color-brand-50: #fdf1ec;
+  --color-brand-100: #f9ded7;
+  --color-brand-200: #f3c6bb;
+  --color-brand-300: #e9a79b;
+  --color-brand-400: #d97f7c;
+  --color-brand-500: #c55c69;
+  --color-brand-600: #a93f58;
+  --color-brand-700: #8c3248;
+  --color-brand-800: #6d2a3c;
+  --color-brand-900: #552132;
+  --color-brand-950: #33131e;
 
-  --color-surface: #ffffff;
-  --color-canvas: #f6f8f8;
-  --color-ink: #0f172a;
+  /* neutrals → warm rose-cast greys */
+  --color-slate-50: #fdf8f4;
+  --color-slate-100: #f9ece6;
+  --color-slate-200: #f0ddd6;
+  --color-slate-300: #e2c8c0;
+  --color-slate-400: #b79a9e;
+  --color-slate-500: #7a5d64;
+  --color-slate-600: #664a51;
+  --color-slate-700: #4f353c;
+  --color-slate-800: #402a30;
+  --color-slate-900: #33222a;
+  --color-slate-950: #21151a;
+
+  /* positive states → soft sage (never a saturated green) */
+  --color-emerald-50: #f3f8f3;
+  --color-emerald-200: #d3e6d6;
+  --color-emerald-700: #436954;
+  --color-emerald-800: #375440;
+  --color-emerald-900: #2b4433;
+
+  --color-surface: #fffcf9;
+  --color-canvas: #fdf7f2;
+  --color-ink: #33222a;
 
   --radius-card: 1rem;
-  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04),
-    0 12px 32px -16px rgb(15 23 42 / 0.18);
+  --shadow-soft: 0 1px 2px rgb(51 34 42 / 0.05),
+    0 12px 32px -16px rgb(51 34 42 / 0.22);
 }
 
 :root {
-  --background: #f6f8f8;
-  --foreground: #0f172a;
+  --background: #fdf7f2;
+  --foreground: #33222a;
 }
 
 @layer base {
