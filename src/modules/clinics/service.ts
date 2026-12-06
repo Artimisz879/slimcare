@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import QRCode from "qrcode";
 import prisma from "@/lib/database";
 import { Permission, Role, TokenPurpose } from "@/generated/prisma/enums";
@@ -1029,4 +1030,64 @@ export async function getClinicOverview(
     activeStaff,
     recentActivity,
   };
+}
+
+/**
+ * Owner-only password reset for a staff member. Needed because the self-service
+ * reset flow depends on email, and this installation has no email driver yet: a
+ * forgotten staff password was otherwise unrecoverable.
+ */
+export async function resetStaffPassword(
+  ctx: TenantContext,
+  input: { membershipId: string },
+): Promise<{ temporaryPassword: string }> {
+  requirePermission(ctx, Permission.CLINIC_STAFF_MANAGE);
+  if (ctx.role !== Role.CLINIC_OWNER) {
+    throw new ForbiddenError("Only the clinic owner can reset a staff password.");
+  }
+
+  const membership = await prisma.clinicMembership.findUnique({
+    where: { id: input.membershipId },
+    include: { role: { select: { key: true } }, user: { select: { id: true, email: true } } },
+  });
+  if (!membership) {
+    throw new NotFoundError("Staff record not found.");
+  }
+  if (membership.clinicId !== ctx.clinicId) {
+    await denyCrossClinic(ctx, membership.clinicId, "clinic_membership", membership.id);
+  }
+  if (membership.role.key === Role.CLINIC_OWNER || membership.userId === ctx.userId) {
+    throw new ForbiddenError("Use the security page to change your own password.");
+  }
+  if (membership.role.key === Role.SUPER_ADMIN) {
+    throw new ForbiddenError("Platform administrator access cannot be changed here.");
+  }
+
+  const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let temporaryPassword = "";
+  for (let i = 0; i < 14; i += 1) {
+    temporaryPassword += alphabet[randomInt(alphabet.length)];
+  }
+  const passwordHash = await hashPassword(temporaryPassword);
+  const now = new Date();
+
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: membership.userId }, data: { passwordHash } }),
+    prisma.userSession.updateMany({
+      where: { userId: membership.userId, revokedAt: null },
+      data: { revokedAt: now, revokedReason: "password_reset_by_owner" },
+    }),
+    prisma.auditLog.create({
+      data: {
+        clinicId: ctx.clinicId,
+        actorUserId: ctx.userId,
+        action: "user.password_reset_by_owner",
+        entityType: "user",
+        entityId: membership.userId,
+        summary: "Clinic owner reset a staff password",
+      },
+    }),
+  ]);
+
+  return { temporaryPassword };
 }

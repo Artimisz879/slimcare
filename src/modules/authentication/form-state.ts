@@ -15,3 +15,9 @@ export interface MfaEnrollFormState extends AuthFormState {
 export const initialMfaEnrollFormState: MfaEnrollFormState = {
   status: "idle",
 };
+
+export type ChangePasswordFormState = AuthFormState;
+
+export const initialChangePasswordFormState: ChangePasswordFormState = {
+  status: "idle",
+};

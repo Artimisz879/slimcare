@@ -24,7 +24,10 @@ import {
   logout,
   requestPasswordReset,
 } from "./service";
-import type { AuthFormState, MfaEnrollFormState } from "./form-state";
+import type { AuthFormState, ChangePasswordFormState, MfaEnrollFormState } from "./form-state";
+import { createHash } from "node:crypto";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import prisma from "@/lib/database";
 
 /**
  * Server actions are untrusted entry points: every input is parsed with Zod and
@@ -142,7 +145,9 @@ export async function forgotPasswordAction(
   return {
     status: "success",
     message:
-      "If that email belongs to an active account, a reset link has been sent.",
+      process.env.EMAIL_DRIVER === "smtp" || process.env.EMAIL_DRIVER === "resend"
+        ? "If that email belongs to an active account, a reset link has been sent."
+        : "If that email belongs to an active account, a reset link has been created — but email delivery is not switched on in this installation yet, so nothing was sent. Ask your clinic owner to reset it for you.",
   };
 }
 
@@ -245,4 +250,80 @@ export async function confirmMfaEnrollmentAction(
     console.error("MFA enrolment confirmation failed", error);
     return { status: "error", message: "Could not confirm enrolment." };
   }
+}
+
+/**
+ * Change password for a signed-in staff member. Until this existed there was no
+ * way to rotate a staff password at all: the reset flow depends on email, and the
+ * only configured driver is `console`.
+ */
+export async function changePasswordAction(
+  _prev: ChangePasswordFormState,
+  formData: FormData,
+): Promise<ChangePasswordFormState> {
+  const auth = await requireAuth();
+  const current = formValue(formData, "currentPassword");
+  const next = formValue(formData, "newPassword");
+  const confirm = formValue(formData, "confirmPassword");
+
+  const fieldErrors: Record<string, string> = {};
+  if (!current) fieldErrors.currentPassword = "Enter your current password.";
+  if (next.length < 10) fieldErrors.newPassword = "Use at least 10 characters.";
+  if (next && next !== confirm) fieldErrors.confirmPassword = "Passwords do not match.";
+  if (current && next && current === next) {
+    fieldErrors.newPassword = "Choose a password you have not used here before.";
+  }
+  if (Object.keys(fieldErrors).length > 0) {
+    return { status: "error", message: "Please check the highlighted fields.", fieldErrors };
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: auth.user.id },
+    select: { id: true, passwordHash: true },
+  });
+  if (!user) {
+    return { status: "error", message: "This account is no longer available." };
+  }
+
+  const valid = await verifyPassword(current, user.passwordHash);
+  if (!valid) {
+    return {
+      status: "error",
+      message: "Please check the highlighted fields.",
+      fieldErrors: { currentPassword: "That password is not correct." },
+    };
+  }
+
+  const token = await getSessionTokenCookie();
+  const tokenHash = token ? createHash("sha256").update(token).digest("hex") : null;
+  const now = new Date();
+  const passwordHash = await hashPassword(next);
+
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: auth.user.id }, data: { passwordHash } }),
+    prisma.userSession.updateMany({
+      where: {
+        userId: auth.user.id,
+        revokedAt: null,
+        ...(tokenHash ? { tokenHash: { not: tokenHash } } : {}),
+      },
+      data: { revokedAt: now, revokedReason: "password_changed" },
+    }),
+    prisma.auditLog.create({
+      data: {
+        clinicId: auth.session.clinicId,
+        actorUserId: auth.user.id,
+        action: "user.password_changed",
+        entityType: "user",
+        entityId: auth.user.id,
+        summary: "Password changed from the security page",
+      },
+    }),
+  ]);
+
+  revalidatePath("/account/security");
+  return {
+    status: "success",
+    message: "Password updated. Other devices have been signed out.",
+  };
 }

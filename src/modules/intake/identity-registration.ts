@@ -48,6 +48,8 @@ export interface IdentityRegistrationInput {
   fullName: string;
   icNumber: string;
   phone: string;
+  /** Optional: the mailbox the patient will use for Google sign-in. */
+  email?: string;
   consentAccepted: boolean;
 }
 
@@ -82,6 +84,11 @@ export async function registerPatientIdentity(
   const phone = input.phone.trim();
   const phoneNormalized = normalizePhoneMY(phone);
   if (!phoneNormalized) fieldErrors.phone = "Enter a Malaysian mobile number, e.g. 012-345 6789.";
+
+  const email = (input.email ?? "").trim().toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    fieldErrors.email = "Enter a valid email address, or leave it empty.";
+  }
 
   if (!input.consentAccepted) {
     fieldErrors.consent = "Please accept the privacy notice to continue.";
@@ -161,7 +168,7 @@ export async function registerPatientIdentity(
         gender: null,
         phone,
         phoneNormalized,
-        email: null,
+        email: email || null,
         addressLine1: null,
         addressLine2: null,
         city: null,

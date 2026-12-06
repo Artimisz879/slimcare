@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { MfaEnrollmentForm } from "@/components/auth/mfa-enrollment-form";
+import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import prisma from "@/lib/database";
 import { requireAuth } from "@/lib/auth/guards";
 import { isAuthError, UnauthenticatedError } from "@/lib/auth/errors";
@@ -102,6 +103,15 @@ async function SecurityContent() {
         </p>
 
         <section className="card mt-6 p-6">
+          <h2 className="text-sm font-semibold text-slate-900">Password</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Change the password you use to sign in. Other devices are signed out
+            when you save.
+          </p>
+          <ChangePasswordForm />
+        </section>
+
+        <section className="card mt-4 p-6">
           <h2 className="text-sm font-semibold text-slate-900">
             Two-factor authentication
           </h2>

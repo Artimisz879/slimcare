@@ -17,7 +17,8 @@ const OAUTH_ERROR_COPY: Record<string, string> = {
   already_linked: "That Google account is already linked to another patient record.",
   email_conflict:
     "That email is registered with more than one patient record. Contact your clinic so they can correct it.",
-  account_not_found: "No portal account is linked to that Google account yet. Ask your clinic.",
+  account_not_found:
+    "This Google address is not on any patient record at the clinic. Ask your clinic to add it to your record, or scan the clinic QR code to register with this address.",
   account_suspended: "This portal account is not active. Please contact your clinic.",
   patient_not_found: "We could not find your patient record. Please contact your clinic.",
   signin_failed: "Sign-in failed. Please try again or contact your clinic.",
@@ -69,7 +70,31 @@ export function PatientLoginForm({
 
       {googleEnabled ? (
         <>
-          <a href="/portal/auth/google/start" className="btn-primary mt-5 w-full">
+          <a
+            href="/portal/auth/google/start"
+            className="btn-primary mt-5 flex w-full items-center justify-center gap-2.5"
+          >
+            <svg viewBox="0 0 18 18" className="h-4 w-4 shrink-0" aria-hidden="true">
+              <path
+                fill="#fff"
+                d="M17.64 9.2c0-.64-.06-1.25-.17-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"
+              />
+              <path
+                fill="#fff"
+                opacity=".85"
+                d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.81.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.34A9 9 0 0 0 9 18Z"
+              />
+              <path
+                fill="#fff"
+                opacity=".7"
+                d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.94H.96a9 9 0 0 0 0 8.12l3.01-2.34Z"
+              />
+              <path
+                fill="#fff"
+                opacity=".55"
+                d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.9 11.42 0 9 0A9 9 0 0 0 .96 4.94l3.01 2.34C4.68 5.16 6.66 3.58 9 3.58Z"
+              />
+            </svg>
             Continue with Google
           </a>
           <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">

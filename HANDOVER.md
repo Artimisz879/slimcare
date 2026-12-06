@@ -15,7 +15,7 @@ Read this first, then verify, then continue. Do not re-do completed work.
 ## Deployment (live demo)
 - https://slimcare.my on moonbeam VPS (ssh moonbeam; see moonbeam-vps skill). systemd slimcare.service = node next start on 127.0.0.1:8050 (MemoryMax 700M), nginx vhost + LE cert auto-renew, daily pg_dump cron 03:02 (14d, /var/backups/slimcare), uploads /var/lib/slimcare/storage.
 - Deploy: `git archive HEAD` → scp to /root/releases/slimcare-deploy.tar.gz → `systemd-run --unit=slimcare-redeployN --remain-after-exit bash /root/releases/slimcare-redeploy.sh` (N must increase each run). Port 8030 belongs to Tenderku — never take it.
-- Platform admin: admin@artimisz.my, currently password "1234" (dev-only; rotate before any real pilot). VPS secrets: /root/slimcare-secrets.txt (never print).
+- Platform admin: admin@artimisz.my. Password is **not** recorded in this repo — it lives in the VPS secret file `/root/slimcare-secrets.txt` (root-only). Rotate it from `/account/security` before any real pilot.
 - Email driver = console (reset links go to server journal only, no real email yet).
 - Local :3000 may run a stale build; rebuild before using for demos.
 

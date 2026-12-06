@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { TenantAccessError } from "@/components/dashboard/tenant-access-error";
 import { AddStaffForm } from "@/components/clinics/add-staff-form";
 import { StaffStatusAction } from "@/components/clinics/staff-status-action";
+import { StaffPasswordReset } from "@/components/clinics/staff-password-reset";
 import { loadTenantContext } from "@/lib/auth/page-context";
 import { isAuthError } from "@/lib/auth/errors";
 import { Permission } from "@/generated/prisma/enums";
@@ -88,6 +89,16 @@ function StaffTable({
               </td>
               {canManage ? (
                 <td className="py-3 text-right">
+                  <StaffPasswordReset
+                    clinicSlug={clinicSlug}
+                    membershipId={member.membershipId}
+                    staffName={member.fullName}
+                    disabledReason={
+                      member.isOwner || member.userId === actorUserId
+                        ? "self"
+                        : undefined
+                    }
+                  />
                   <StaffStatusAction
                     clinicSlug={clinicSlug}
                     membershipId={member.membershipId}

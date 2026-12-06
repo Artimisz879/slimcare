@@ -9,6 +9,7 @@ import {
   createRegistrationToken,
   createStaff,
   revokeRegistrationToken,
+  resetStaffPassword,
   setStaffStatus,
   updateClinicProfile,
 } from "./service";
@@ -21,6 +22,7 @@ import {
 } from "./schemas";
 import type {
   ClinicFormState,
+  StaffPasswordResetState,
   RegistrationLinkState,
 } from "./form-state";
 
@@ -220,5 +222,27 @@ export async function revokeRegistrationTokenAction(
     return { status: "success", message: "Registration link revoked." };
   } catch (error) {
     return actionError(error);
+  }
+}
+
+export async function resetStaffPasswordAction(
+  _previous: StaffPasswordResetState,
+  formData: FormData,
+): Promise<StaffPasswordResetState> {
+  try {
+    const ctx = await tenantFromForm(formData);
+    const membershipId = formValue(formData, "membershipId");
+    if (!membershipId) {
+      return { status: "error", message: "Pick a staff member first." };
+    }
+    const result = await resetStaffPassword(ctx, { membershipId });
+    revalidatePath(`/c/${ctx.clinicSlug}/staff`);
+    return {
+      status: "success",
+      message: "Temporary password created. Share it directly and ask them to change it.",
+      temporaryPassword: result.temporaryPassword,
+    };
+  } catch (error) {
+    return actionError(error) as StaffPasswordResetState;
   }
 }

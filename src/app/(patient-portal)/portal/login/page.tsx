@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PatientLoginForm } from "@/components/portal/patient-login-form";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { InstallApp } from "@/components/pwa/install-app";
 import { getOptionalPatientAuth } from "@/lib/auth/patient-guards";
 import { isGoogleSignInConfigured } from "@/modules/authentication/google";
@@ -36,19 +37,10 @@ async function LoginBanners({
   searchParams: Promise<Query>;
 }) {
   const query = await searchParams;
-  const error = pick(query, "error");
   const registered = Boolean(pick(query, "registered"));
 
   return (
     <>
-      {error ? (
-        <p
-          role="alert"
-          className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
-        >
-          Sign-in failed. Please try again or contact your clinic.
-        </p>
-      ) : null}
       {registered ? (
         <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900">
           Your details are saved. Sign in with your phone number and password.
@@ -69,10 +61,15 @@ export default function PatientLoginPage({
         <RedirectIfSignedIn />
       </Suspense>
       <div className="mx-auto w-full max-w-md">
+        <div className="mb-5 flex justify-center">
+          <BrandMark showWordmark wordmarkClassName="text-slate-900" />
+        </div>
         <Suspense fallback={null}>
           <LoginBanners searchParams={searchParams} />
         </Suspense>
-        <PatientLoginForm googleEnabled={isGoogleSignInConfigured()} />
+        <Suspense fallback={<PatientLoginForm />}>
+          <LoginForm searchParams={searchParams} />
+        </Suspense>
         <div className="mt-4">
           <InstallApp />
         </div>
@@ -85,5 +82,16 @@ export default function PatientLoginPage({
         .
       </p>
     </>
+  );
+}
+
+/** Streamed so the error copy is per-code; the card itself is static. */
+async function LoginForm({ searchParams }: { searchParams: Promise<Query> }) {
+  const query = await searchParams;
+  return (
+    <PatientLoginForm
+      googleEnabled={isGoogleSignInConfigured()}
+      errorCode={pick(query, "error")}
+    />
   );
 }

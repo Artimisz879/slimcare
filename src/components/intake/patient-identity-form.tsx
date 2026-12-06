@@ -2,10 +2,8 @@
 
 import { useActionState } from "react";
 import { ShieldCheck } from "lucide-react";
-import {
-  initialIdentityFormState,
-  submitIdentityRegistrationAction,
-} from "@/modules/intake/identity-actions";
+import { initialIdentityFormState } from "@/modules/intake/identity-form-state";
+import { submitIdentityRegistrationAction } from "@/modules/intake/identity-actions";
 
 /**
  * Public registration: full name, IC, phone, consent. Nothing clinical.
@@ -94,6 +92,32 @@ export function PatientIdentityForm({
         ) : (
           <p className="mt-1 text-[11px] text-slate-500">
             How {clinicName} reaches you about appointments.
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor="email" className="field-label">
+          Email <span className="font-normal text-slate-500">(optional)</span>
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          maxLength={190}
+          aria-invalid={Boolean(errors.email)}
+          className="field-input"
+          placeholder="you@gmail.com"
+        />
+        {errors.email ? (
+          <p className="field-error">{errors.email}</p>
+        ) : (
+          <p className="mt-1 text-[11px] text-slate-500">
+            {googleEnabled
+              ? "Use the same Gmail address you will sign in with."
+              : "Where your clinic can send your portal details."}
           </p>
         )}
       </div>

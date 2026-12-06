@@ -184,9 +184,12 @@ export async function signInWithGoogle(
     });
 
     if (matches.length === 0) {
+      // Masked so support can tell which address was tried without writing PII to logs.
+      const at = email.indexOf("@");
+      const masked = at > 0 ? `${email.slice(0, 2)}***${email.slice(at)}` : "***";
       throw new GoogleLinkError(
         "account_not_found",
-        "No patient record uses this email. Ask your clinic for a registration link.",
+        `No patient record uses ${masked}. Ask your clinic for a registration link.`,
       );
     }
     if (matches.length > 1) {
@@ -241,7 +244,7 @@ export async function signInWithGoogle(
   }
 
   const alreadyBound = await prisma.patientIdentity.findFirst({
-    where: { patientId, provider: IdentityProvider.GOOGLE, revokedAt: null },
+    where: { patientId, clinicId, provider: IdentityProvider.GOOGLE, revokedAt: null },
     select: { id: true },
   });
   if (alreadyBound) {
@@ -288,6 +291,27 @@ export async function signInWithGoogle(
         },
         select: { id: true },
       }));
+
+    // A registration that was abandoned before Google filled nothing in leaves the
+    // record with no email, which makes every later email match fail. Fill it once,
+    // and only when no other record at this clinic already claims that address.
+    if (!patient.email && identity.emailVerified) {
+      const clash = await tx.patient.findFirst({
+        where: {
+          clinicId,
+          id: { not: patientId },
+          email: { equals: identity.email, mode: "insensitive" },
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!clash) {
+        await tx.patient.update({
+          where: { id: patientId },
+          data: { email: identity.email },
+        });
+      }
+    }
 
     await tx.auditLog.create({
       data: {

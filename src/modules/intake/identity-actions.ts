@@ -14,18 +14,7 @@ import {
 } from "@/modules/authentication/portal-oauth";
 import { isGoogleSignInConfigured } from "@/modules/authentication/google";
 import { isProduction } from "@/lib/auth/config";
-
-export interface IdentityFormState {
-  status: "idle" | "error";
-  message: string;
-  fieldErrors: Record<string, string>;
-}
-
-export const initialIdentityFormState: IdentityFormState = {
-  status: "idle",
-  message: "",
-  fieldErrors: {},
-};
+import type { IdentityFormState } from "@/modules/intake/identity-form-state";
 
 function hashMeta(value: string | null): string | null {
   if (!value) return null;
@@ -48,6 +37,7 @@ export async function submitIdentityRegistrationAction(
         fullName: String(formData.get("fullName") ?? ""),
         icNumber: String(formData.get("icNumber") ?? ""),
         phone: String(formData.get("phone") ?? ""),
+        email: String(formData.get("email") ?? ""),
         consentAccepted: formData.get("consent") === "on",
       },
       {
