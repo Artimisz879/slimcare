@@ -667,3 +667,34 @@ can veto another clinic's registration.
   duplicate refused). tsc, eslint, next build clean.
 - Live: build `haWa2xeDeWQ31wwQmCdiy`; `/portal/choose-clinic` 200 with and without a token.
   Measured 0 horizontal overflow at 360/390/430 with Playwright.
+
+## PHASE 11 — repair pass after the first real patient attempt (2026-12-06)
+
+Four read-only audits ran over auth, registration, staff/platform and ops. What they found
+and what changed:
+
+1. **QR registration was broken for every patient.** `initialIdentityFormState` was exported
+   from a `"use server"` module, so Next shipped it as a server reference and the form read
+   `state.fieldErrors` off an async proxy → `TypeError ... 'fullName'`, 75 hits/24h, a bare
+   error page after the QR scan. State moved to `src/modules/intake/identity-form-state.ts`.
+2. **Google sign-in could only ever work for records that already had an email.** QR
+   registration wrote `email: null` and `randomBytes(32)` as the password, so neither Google
+   nor phone+password could find the account. The identity form now takes an optional email,
+   and a verified Google address is written onto the record on first claim when it is empty.
+3. **Every OAuth failure looked identical.** `/portal/login` discarded the error code and
+   printed "Sign-in failed" for all of them. The page now renders the per-code copy.
+4. **No password recovery existed.** Added change-password (`/account/security`, revokes other
+   sessions) and owner-side temporary password reset in Staff; `forgot-password` no longer
+   claims mail was sent when `EMAIL_DRIVER=console`.
+5. **No error boundary anywhere** — any thrown service error replaced the app with Next's white
+   page. Added branded `error.tsx` and `not-found.tsx`.
+6. **`nginx -t` was failing**: the leftover preview vhost pointed at the deleted
+   `slimcare.artimisz.my` certificate, so any reload/restart would have been refused (or taken
+   the other sites down on restart). Preview vhost and unit removed; RAM freed (~610 MB
+   available, was ~309 MB).
+7. **Reminder/job runner was dead**: no `INTERNAL_JOB_SECRET`, no cron. Secret added, cron every
+   5 minutes via `/opt/slimcare/run-jobs.sh`, verified 200.
+8. **Backups** now verify with `gzip -t` and include `/etc/slimcare` + `LOCAL_STORAGE_DIR`.
+
+Still open (deliberate): 50-row cap in the booking patient picker, `admin.slimcare.my` has no IP
+allowlist, single-copy backups on the same disk, no CSP, Google consent screen publishing state.
